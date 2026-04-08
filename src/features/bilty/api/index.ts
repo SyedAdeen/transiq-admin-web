@@ -1,0 +1,26 @@
+"use client";
+
+import { apiClient } from "@/lib/axios/client";
+import { unwrapApiData } from "@/types/api";
+
+import type { Bilty, CreateBiltyPayload, UpdateBiltyStatusPayload } from "@/features/bilty/types";
+
+export async function getBilties() {
+  const response = await apiClient.get("/bilty");
+  return unwrapApiData<Bilty[]>(response.data);
+}
+
+export async function getBilty(id: string) {
+  const response = await apiClient.get(`/bilty/${id}`);
+  return unwrapApiData<Bilty>(response.data);
+}
+
+export async function createBilty(payload: CreateBiltyPayload) {
+  const response = await apiClient.post("/bilty", payload);
+  return unwrapApiData<Bilty>(response.data);
+}
+
+export async function updateBiltyStatus(id: string, payload: UpdateBiltyStatusPayload) {
+  const response = await apiClient.patch(`/bilty/${id}/status`, payload);
+  return unwrapApiData<Bilty>(response.data);
+}

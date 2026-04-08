@@ -1,0 +1,17 @@
+export const queryKeys = {
+  auth: {
+    profile: ["auth", "profile"] as const,
+  },
+  drivers: {
+    all: ["drivers"] as const,
+    detail: (id: string) => ["drivers", id] as const,
+  },
+  vehicles: {
+    all: ["vehicles"] as const,
+    detail: (id: string) => ["vehicles", id] as const,
+  },
+  bilty: {
+    all: ["bilty"] as const,
+    detail: (id: string) => ["bilty", id] as const,
+  },
+} as const;

@@ -1,0 +1,130 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { EmptyState } from "@/components/feedback/empty-state";
+import { ErrorState } from "@/components/feedback/error-state";
+import { LoadingState } from "@/components/feedback/loading-state";
+import { PageHeader } from "@/components/layout/page-header";
+import { DataTable } from "@/components/tables/data-table";
+import { SearchInput } from "@/components/ui/search-input";
+import { useDeleteDriverMutation, useDriversQuery } from "@/features/drivers/hooks";
+import type { Driver } from "@/features/drivers/types";
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useToast } from "@/components/feedback/toast-provider";
+import { useToastError } from "@/hooks/use-toast-error";
+import { APP_ROUTES } from "@/lib/constants/routes";
+import { getErrorMessage } from "@/lib/utils/errors";
+
+export function DriversPageClient() {
+  const [search, setSearch] = useState("");
+  const driversQuery = useDriversQuery();
+  const deleteMutation = useDeleteDriverMutation();
+  const { confirm } = useConfirmDialog();
+  const { pushToast } = useToast();
+  const showError = useToastError();
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+
+    if (!needle) {
+      return driversQuery.data ?? [];
+    }
+
+    return (driversQuery.data ?? []).filter((driver) =>
+      [driver.name, driver.fatherName, driver.cnic, driver.phoneNumber, driver.licenseNumber]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
+    );
+  }, [driversQuery.data, search]);
+
+  async function handleDelete(driver: Driver) {
+    const accepted = await confirm({
+      title: `Delete ${driver.name}?`,
+      description: "This will permanently remove the driver record.",
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+
+    if (!accepted) {
+      return;
+    }
+
+    try {
+      await deleteMutation.mutateAsync(driver.id);
+      pushToast({ title: "Driver deleted", tone: "success" });
+    } catch (error) {
+      showError(error, "Unable to delete driver");
+    }
+  }
+
+  if (driversQuery.isLoading) {
+    return <LoadingState label="Loading drivers..." />;
+  }
+
+  if (driversQuery.isError) {
+    return <ErrorState description={getErrorMessage(driversQuery.error)} onRetry={() => driversQuery.refetch()} />;
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Driver registry"
+        title="Drivers"
+        description="Maintain verified driver records for dispatch, vehicle assignment, and shipment operations."
+        actions={
+          <Link
+            href={APP_ROUTES.newDriver}
+            className="inline-flex rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Add driver
+          </Link>
+        }
+      />
+      <SearchInput value={search} onChange={setSearch} placeholder="Search drivers" />
+      <DataTable
+        data={filtered}
+        rowKey={(driver) => driver.id}
+        empty={
+          <EmptyState
+            title="No driver records found"
+            description={search ? "Try a different search term." : "Create the first driver record to get started."}
+            action={
+              <Link href={APP_ROUTES.newDriver} className="text-sm font-semibold text-[var(--color-primary)]">
+                Create driver
+              </Link>
+            }
+          />
+        }
+        columns={[
+          { key: "name", header: "Name", render: (driver) => <strong>{driver.name}</strong> },
+          { key: "fatherName", header: "Father name", render: (driver) => driver.fatherName },
+          { key: "cnic", header: "CNIC", render: (driver) => driver.cnic },
+          { key: "phone", header: "Phone number", render: (driver) => driver.phoneNumber },
+          { key: "license", header: "License number", render: (driver) => driver.licenseNumber },
+          {
+            key: "actions",
+            header: "Actions",
+            render: (driver) => (
+              <div className="flex gap-3">
+                <Link href={`/drivers/${driver.id}`} className="font-medium text-[var(--color-primary)]">
+                  View / edit
+                </Link>
+                <button
+                  type="button"
+                  className="font-medium text-rose-600"
+                  onClick={() => handleDelete(driver)}
+                  disabled={deleteMutation.isPending}
+                >
+                  Delete
+                </button>
+              </div>
+            ),
+          },
+        ]}
+      />
+    </div>
+  );
+}
