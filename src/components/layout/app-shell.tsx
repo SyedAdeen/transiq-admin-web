@@ -38,7 +38,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-foreground)]">
-      <div className="mx-auto grid min-h-screen max-w-[1600px] lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="mx-auto grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="border-b border-[var(--color-border)] bg-[#103d2c] px-6 py-6 text-white lg:border-r lg:border-b-0">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">Transiq</p>
@@ -57,7 +57,9 @@ export function AppShell({
                   href={item.href}
                   className={cn(
                     "rounded-2xl px-4 py-3 text-sm font-medium transition",
-                    active ? "bg-white text-[#103d2c]" : "text-white/72 hover:bg-white/10 hover:text-white",
+                    active
+                      ? "bg-[#f2ead7] !text-[var(--color-foreground)] shadow-sm ring-1 ring-black/5"
+                      : "text-white/72 hover:bg-white/10 hover:text-white",
                   )}
                 >
                   {item.label}

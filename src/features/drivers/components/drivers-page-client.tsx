@@ -15,7 +15,9 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useToastError } from "@/hooks/use-toast-error";
 import { APP_ROUTES } from "@/lib/constants/routes";
+import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
+import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 
 export function DriversPageClient() {
   const [search, setSearch] = useState("");
@@ -75,9 +77,7 @@ export function DriversPageClient() {
         title="Drivers"
         description="Maintain verified driver records for dispatch, vehicle assignment, and shipment operations."
         actions={
-          <Link
-            href={APP_ROUTES.newDriver}
-            className="inline-flex rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white"
+          <Link href={APP_ROUTES.newDriver} className={`${buttonVariants()} !text-white hover:!text-white visited:!text-white`}
           >
             Add driver
           </Link>
@@ -101,8 +101,8 @@ export function DriversPageClient() {
         columns={[
           { key: "name", header: "Name", render: (driver) => <strong>{driver.name}</strong> },
           { key: "fatherName", header: "Father name", render: (driver) => driver.fatherName },
-          { key: "cnic", header: "CNIC", render: (driver) => driver.cnic },
-          { key: "phone", header: "Phone number", render: (driver) => driver.phoneNumber },
+          { key: "cnic", header: "CNIC", render: (driver) => formatCnic(driver.cnic) },
+          { key: "phone", header: "Phone number", render: (driver) => formatPakPhoneNumber(driver.phoneNumber) },
           { key: "license", header: "License number", render: (driver) => driver.licenseNumber },
           {
             key: "actions",
@@ -110,7 +110,7 @@ export function DriversPageClient() {
             render: (driver) => (
               <div className="flex gap-3">
                 <Link href={`/drivers/${driver.id}`} className="font-medium text-[var(--color-primary)]">
-                  View / edit
+                  Edit
                 </Link>
                 <button
                   type="button"

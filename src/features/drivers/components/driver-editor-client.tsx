@@ -28,12 +28,17 @@ export function DriverEditorClient({ driverId }: { driverId?: string }) {
   const showError = useToastError();
 
   async function handleSubmit(values: DriverFormValues) {
+    const payload = {
+      ...values,
+      cnic: values.cnic.replace(/\D/g, ""),
+    };
+
     try {
       if (isEdit && driverId) {
-        await updateMutation.mutateAsync(values);
+        await updateMutation.mutateAsync(payload);
         pushToast({ title: "Driver updated", tone: "success" });
       } else {
-        await createMutation.mutateAsync(values);
+        await createMutation.mutateAsync(payload);
         pushToast({ title: "Driver created", tone: "success" });
       }
 

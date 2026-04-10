@@ -12,6 +12,7 @@ import { DataTable } from "@/components/tables/data-table";
 import { SearchInput } from "@/components/ui/search-input";
 import { useBiltiesQuery } from "@/features/bilty/hooks";
 import { APP_ROUTES } from "@/lib/constants/routes";
+import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate } from "@/lib/utils/format";
 
@@ -55,7 +56,10 @@ export function BiltyListClient() {
         title="Bilty"
         description="Monitor bilty records, route details, and shipment progression."
         actions={
-          <Link href={APP_ROUTES.newBilty} className="inline-flex rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white">
+          <Link
+            href={APP_ROUTES.newBilty}
+            className={`${buttonVariants()} !text-white hover:!text-white visited:!text-white`}
+          >
             Create bilty
           </Link>
         }

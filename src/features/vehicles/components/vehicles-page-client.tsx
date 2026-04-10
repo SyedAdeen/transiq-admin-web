@@ -13,6 +13,7 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useToastError } from "@/hooks/use-toast-error";
 import { APP_ROUTES } from "@/lib/constants/routes";
+import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
 
 import { AssignDriverDialog } from "@/features/vehicles/components/assign-driver-dialog";
@@ -74,7 +75,8 @@ export function VehiclesPageClient() {
         title="Vehicles"
         description="Keep the fleet list clean, searchable, and easy to assign."
         actions={
-          <Link href={APP_ROUTES.newVehicle} className="inline-flex rounded-xl bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white">
+          <Link href={APP_ROUTES.newVehicle} className={`${buttonVariants()} !text-white hover:!text-white visited:!text-white`}
+          >
             Add vehicle
           </Link>
         }
