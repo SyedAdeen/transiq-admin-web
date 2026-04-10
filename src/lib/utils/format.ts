@@ -24,3 +24,47 @@ export function formatStatusLabel(value?: string | null) {
     .replace(/[_-]/g, " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
+
+export function formatCnic(value?: string | null) {
+  const digits = (value ?? "").replace(/\D/g, "").slice(0, 13);
+
+  if (!digits) {
+    return "";
+  }
+
+  const partOne = digits.slice(0, 5);
+  const partTwo = digits.slice(5, 12);
+  const partThree = digits.slice(12, 13);
+
+  return [partOne, partTwo, partThree].filter(Boolean).join("-");
+}
+
+export function formatPakPhoneNumber(value?: string | null) {
+  const digits = (value ?? "").replace(/\D/g, "").slice(0, 11);
+
+  if (!digits) {
+    return "";
+  }
+
+  if (digits === "0") {
+    return digits;
+  }
+
+  if (digits === "3") {
+    return "03";
+  }
+
+  if (digits.startsWith("03")) {
+    return digits;
+  }
+
+  if (digits.startsWith("0")) {
+    return `03${digits.slice(1)}`.slice(0, 11);
+  }
+
+  if (digits.startsWith("3")) {
+    return `0${digits}`.slice(0, 11);
+  }
+
+  return `03${digits}`.slice(0, 11);
+}
