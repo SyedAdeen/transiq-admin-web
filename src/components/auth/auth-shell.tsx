@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Card } from "@/components/ui/card";
 
 export function AuthShell({

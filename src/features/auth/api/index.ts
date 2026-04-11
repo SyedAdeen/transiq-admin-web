@@ -20,8 +20,19 @@ function normalizeAuthResponse(payload: AuthResponse) {
 
 export async function register(payload: RegisterPayload) {
   const response = await apiClient.post("/auth/register", {
-    username: payload.username,
+    email: payload.username,
     password: payload.password,
+    confirmPassword: payload.confirmPassword,
+    businessName: payload.businessName,
+    ntn: payload.ntn,
+    strn: payload.strn,
+    businessType: payload.businessType,
+    fullName: payload.fullName,
+    cnic: payload.cnic,
+    phoneNumber: payload.phoneNumber,
+    province: payload.province,
+    city: payload.city,
+    address: payload.address,
   });
 
   return unwrapApiData<AuthResponse>(response.data);
