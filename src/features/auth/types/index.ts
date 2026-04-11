@@ -15,6 +15,16 @@ export type RegisterPayload = {
   username: string;
   password: string;
   confirmPassword: string;
+  businessName: string;
+  ntn: string;
+  strn: string;
+  businessType: string;
+  fullName: string;
+  cnic: string;
+  phoneNumber: string;
+  province: string;
+  city: string;
+  address: string;
 };
 
 export type AuthResponse = {

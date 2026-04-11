@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { driverSchema } from "@/features/drivers/schemas/driver-schema";
+
 export const loginSchema = z.object({
   username: z.string().trim().min(1, "Username is required."),
   password: z.string().min(1, "Password is required."),
@@ -8,9 +10,25 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
-    username: z.string().trim().min(1, "Username is required."),
+    email: z.string().trim().email("Please enter a valid email address."),
     password: z.string().min(8, "Password must be at least 8 characters."),
     confirmPassword: z.string().min(1, "Please confirm your password."),
+    businessName: z.string().trim().min(1, "Business name is required."),
+    ntn: z.string().trim().regex(/^\d{7,13}$/, "NTN must contain 7 to 13 digits."),
+    strn: z
+      .string()
+      .trim()
+      .refine((value) => value === "" || /^\d+$/.test(value), "STRN must contain only digits."),
+    businessType: z.string().trim().min(1, "Business type is required."),
+    fullName: z.string().trim().min(1, "Full name is required."),
+    cnic: driverSchema.shape.cnic,
+    phoneNumber: z
+      .string()
+      .trim()
+      .regex(/^(?:\+92\d{10}|03\d{9})$/, "Phone number must be in +92XXXXXXXXXX or 03XXXXXXXXX format."),
+    province: z.string().trim().min(1, "Province is required."),
+    city: z.string().trim().min(1, "City is required."),
+    address: z.string().trim().min(1, "Address is required."),
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ["confirmPassword"],
