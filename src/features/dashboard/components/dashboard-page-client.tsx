@@ -50,7 +50,7 @@ export function DashboardPageClient() {
     return <ErrorState description={getErrorMessage(overviewQuery.error)} onRetry={() => overviewQuery.refetch()} />;
   }
 
-  const overview = overviewQuery.data;
+  const overview = overviewQuery.data ?? {};
   const summarySections = extractSummarySections(overview);
   const statusDistribution = extractStatusDistribution(overview);
   const recentBilties = extractRecentBilties(overview);
