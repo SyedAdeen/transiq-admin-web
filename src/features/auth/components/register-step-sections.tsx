@@ -96,7 +96,7 @@ export function BusinessInfoForm({ form }: { form: UseFormReturn<RegisterFormVal
         <Input id="businessName" {...form.register("businessName")} />
       </FormField>
       <FormField label="NTN" htmlFor="ntn" error={form.formState.errors.ntn?.message} hint="Digits only">
-        <Input id="ntn" inputMode="numeric" placeholder="1234567" {...form.register("ntn")} />
+        <Input id="ntn" maxLength={13} inputMode="numeric" placeholder="1234567" {...form.register("ntn")} />
       </FormField>
       <FormField label="STRN" htmlFor="strn" error={form.formState.errors.strn?.message} hint="Optional">
         <Input id="strn" inputMode="numeric" placeholder="Optional" {...form.register("strn")} />

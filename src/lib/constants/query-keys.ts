@@ -2,6 +2,9 @@ export const queryKeys = {
   auth: {
     profile: ["auth", "profile"] as const,
   },
+  dashboard: {
+    overview: ["dashboard", "overview"] as const,
+  },
   drivers: {
     all: ["drivers"] as const,
     detail: (id: string) => ["drivers", id] as const,
