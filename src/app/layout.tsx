@@ -18,6 +18,11 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Transiq Admin",
   description: "Operations dashboard for logistics, fleet, and e-bilty management.",
+  icons: {
+    icon: "/transiq-logo.png",
+    shortcut: "/transiq-logo.png",
+    apple: "/transiq-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
