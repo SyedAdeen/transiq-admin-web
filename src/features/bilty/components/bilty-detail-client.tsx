@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Image from "next/image";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 
 import { ErrorState } from "@/components/feedback/error-state";
@@ -20,7 +22,7 @@ import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate } from "@/lib/utils/format";
 import { useToastError } from "@/hooks/use-toast-error";
 
-const statusOptions = ["pending", "in_transit", "delivered", "cancelled"];
+const statusOptions = ["CREATED", "IN_TRANSIT", "DELIVERED", "CANCELLED"];
 
 export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const biltyQuery = useBiltyQuery(biltyId);
@@ -84,6 +86,20 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             <Detail label="Driver" value={bilty.driver?.name ?? "N/A"} />
             <Detail label="Vehicle" value={bilty.vehicle?.vehicleNumber ?? "N/A"} />
             <Detail label="Bilty number" value={bilty.biltyNumber ?? bilty.id} />
+            {bilty.qrCode ? (
+              <Detail
+                label="QR code"
+                value={
+                  <Image
+                    src={bilty.qrCode}
+                    alt={`QR code for ${bilty.biltyNumber ?? "this bilty"}`}
+                    width={128}
+                    height={128}
+                    className="h-32 w-32 rounded-xl border border-[var(--color-border)] bg-white p-2 object-contain"
+                  />
+                }
+              />
+            ) : null}
           </dl>
         </Card>
 
@@ -111,7 +127,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
       <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</dt>
