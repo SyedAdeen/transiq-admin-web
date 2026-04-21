@@ -6,6 +6,7 @@ import { SearchableSelect } from "@/components/forms/searchable-select";
 import { FormField } from "@/components/forms/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { PasswordInput } from "@/features/auth/components/password-input";
 import {
   BUSINESS_TYPE_OPTIONS,
   type ProvinceValue,
@@ -71,16 +72,15 @@ export function AccountInfoForm({ form }: { form: UseFormReturn<RegisterFormValu
         <Input id="email" type="email" autoComplete="email" placeholder="name@company.com" {...form.register("email")} />
       </FormField>
       <FormField label="Password" htmlFor="password" error={form.formState.errors.password?.message}>
-        <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
+        <PasswordInput id="password" autoComplete="new-password" {...form.register("password")} />
       </FormField>
       <FormField
         label="Confirm password"
         htmlFor="confirmPassword"
         error={form.formState.errors.confirmPassword?.message}
       >
-        <Input
+        <PasswordInput
           id="confirmPassword"
-          type="password"
           autoComplete="new-password"
           {...form.register("confirmPassword")}
         />
