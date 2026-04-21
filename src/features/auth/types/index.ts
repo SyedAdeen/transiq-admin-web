@@ -27,9 +27,16 @@ export type RegisterPayload = {
   address: string;
 };
 
+export type ChangePasswordPayload = {
+  email: string;
+  password: string;
+  confirmPassword: string;
+};
+
 export type AuthResponse = {
   accessToken?: string;
   access_token?: string;
   token?: string;
   user?: AuthUser;
+  message?: string;
 };

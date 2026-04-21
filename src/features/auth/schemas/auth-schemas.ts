@@ -35,5 +35,16 @@ export const registerSchema = z
     message: "Passwords do not match.",
   });
 
+export const ChangePasswordSchema = z
+  .object({
+    password: z.string().min(8, "Password must be at least 8 characters."),
+    confirmPassword: z.string().min(1, "Please confirm your password."),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
+
 export type LoginFormValues = z.infer<typeof loginSchema>;
 export type RegisterFormValues = z.infer<typeof registerSchema>;
+export type ChangePasswordFormValues = z.infer<typeof ChangePasswordSchema>;

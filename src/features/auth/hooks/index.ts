@@ -2,9 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getProfile, login, register } from "@/features/auth/api";
+import { ChangePassword, getProfile, login, register } from "@/features/auth/api";
 import { useAuthStore } from "@/features/auth/store/auth-store";
-import type { LoginPayload, RegisterPayload } from "@/features/auth/types";
+import type { ChangePasswordPayload, LoginPayload, RegisterPayload } from "@/features/auth/types";
 import { queryKeys } from "@/lib/constants/query-keys";
 import { saveAuthToken } from "@/lib/utils/auth";
 
@@ -31,6 +31,12 @@ export function useLoginMutation() {
 export function useRegisterMutation() {
   return useMutation({
     mutationFn: (payload: RegisterPayload) => register(payload),
+  });
+}
+
+export function useChangePasswordMutation() {
+  return useMutation({
+    mutationFn: (payload: ChangePasswordPayload) => ChangePassword(payload),
   });
 }
 
