@@ -11,7 +11,10 @@ import { FormField } from "@/components/forms/form-field";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CITY_OPTIONS_BY_PROVINCE } from "@/features/auth/constants/register-options";
+import {
+  CITY_OPTIONS_BY_PROVINCE,
+  type ProvinceValue,
+} from "@/features/auth/constants/register-options";
 import {
   AccountInfoForm,
   AddressForm,
@@ -65,13 +68,12 @@ export function RegisterForm() {
   const province = useWatch({
     control: form.control,
     name: "province",
-  });
-  const cityOptions = province && province in CITY_OPTIONS_BY_PROVINCE ? CITY_OPTIONS_BY_PROVINCE[province] : [];
+  }) as ProvinceValue | "";
+  const cityOptions = province ? CITY_OPTIONS_BY_PROVINCE[province] : [];
 
   useEffect(() => {
     const selectedCity = form.getValues("city");
-    const availableCityOptions =
-      province && province in CITY_OPTIONS_BY_PROVINCE ? CITY_OPTIONS_BY_PROVINCE[province] : [];
+    const availableCityOptions = province ? CITY_OPTIONS_BY_PROVINCE[province] : [];
 
     if (selectedCity && !availableCityOptions.some((option) => option.value === selectedCity)) {
       form.setValue("city", "", {
