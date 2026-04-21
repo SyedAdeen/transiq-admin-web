@@ -112,7 +112,7 @@ export function RegisterForm() {
 
   return (
     <AuthShell
-      title="Create admin account"
+      title="Create Admin Account"
       description="Register a secure console account for your operations team."
       footer={
         <p>

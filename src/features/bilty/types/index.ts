@@ -1,11 +1,12 @@
 import type { Driver } from "@/features/drivers/types";
 import type { Vehicle } from "@/features/vehicles/types";
 
-export type BiltyStatus = "pending" | "in_transit" | "delivered" | "cancelled" | string;
+export type BiltyStatus = "CREATED" | "IN_TRANSIT" | "DELIVERED" | "CANCELLED" | string;
 
 export type Bilty = {
   id: string;
   biltyNumber?: string;
+  qrCode?: string;
   vehicleId?: string;
   driverId?: string;
   origin: string;
