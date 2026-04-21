@@ -11,6 +11,16 @@ import { useDriversQuery } from "@/features/drivers/hooks";
 import { vehicleSchema, type VehicleFormValues } from "@/features/vehicles/schemas/vehicle-schema";
 import { getErrorMessage } from "@/lib/utils/errors";
 
+const VEHICLE_TYPE_OPTIONS = [
+  { value: "Truck", label: "Truck" },
+  { value: "Trailer", label: "Trailer" },
+  { value: "Container", label: "Container" },
+  { value: "Pickup", label: "Pickup" },
+  { value: "Van", label: "Van" },
+  { value: "Mazda", label: "Mazda" },
+  { value: "Tanker", label: "Tanker" },
+] as const;
+
 export function VehicleForm({
   defaultValues,
   onSubmit,
@@ -41,7 +51,14 @@ export function VehicleForm({
           <Input id="vehicleNumber" {...form.register("vehicleNumber")} />
         </FormField>
         <FormField label="Type" htmlFor="type" error={form.formState.errors.type?.message}>
-          <Input id="type" placeholder="Truck, trailer, container..." {...form.register("type")} />
+          <Select id="type" {...form.register("type")}>
+            <option value="">Select vehicle type</option>
+            {VEHICLE_TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
         </FormField>
       </div>
       <FormField label="Assigned driver" htmlFor="driverId" hint="Optional for new vehicles">
