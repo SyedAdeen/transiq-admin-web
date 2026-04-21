@@ -3,9 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
 
+import { FormField } from "@/components/forms/form-field";
+import { useToast } from "@/components/feedback/toast-provider";
 import { Button } from "@/components/ui/button";
+import { useChangePasswordMutation } from "@/features/auth/hooks";
+import { PasswordInput } from "@/features/auth/components/password-input";
+import {
+  ChangePasswordSchema,
+  type ChangePasswordFormValues,
+} from "@/features/auth/schemas/auth-schemas";
 import { useAuthStore } from "@/features/auth/store/auth-store";
+import { useToastError } from "@/hooks/use-toast-error";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { clearStoredAuth } from "@/lib/utils/auth";
 import { cn } from "@/lib/utils/cn";
@@ -28,12 +40,79 @@ export function AppShell({
   const router = useRouter();
   const queryClient = useQueryClient();
   const clearSession = useAuthStore((state) => state.clearSession);
+  const ChangePasswordMutation = useChangePasswordMutation();
+  const { pushToast } = useToast();
+  const showError = useToastError();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const ChangePasswordForm = useForm<ChangePasswordFormValues>({
+    resolver: zodResolver(ChangePasswordSchema),
+    defaultValues: {
+      password: "",
+      confirmPassword: "",
+    },
+  });
 
   function handleLogout() {
     clearStoredAuth();
     clearSession();
     queryClient.clear();
     router.replace(APP_ROUTES.login);
+  }
+
+  useEffect(() => {
+    function handlePointerDown(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsMenuOpen(false);
+        setIsChangePasswordOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  async function handleChangePasswordSubmit(values: ChangePasswordFormValues) {
+    if (!username) {
+      showError(new Error("Authenticated admin email is unavailable."), "Unable to reset password");
+      return;
+    }
+
+    try {
+      const response = await ChangePasswordMutation.mutateAsync({
+        email: username,
+        password: values.password,
+        confirmPassword: values.confirmPassword,
+      });
+      console.log("This is the response", response)
+      pushToast({
+        title: "Password updated",
+        description: response.message ?? "Your password has been changed successfully.",
+        tone: "success",
+      });
+      ChangePasswordForm.reset();
+      setIsChangePasswordOpen(false);
+    } catch (error) {
+      showError(error, "Unable to reset password");
+    }
+  }
+
+  function openChangePassword() {
+    setIsMenuOpen(false);
+    ChangePasswordForm.reset();
+    setIsChangePasswordOpen(true);
   }
 
   return (
@@ -80,15 +159,92 @@ export function AppShell({
                   {username ? `Signed in as ${username}` : "Authenticated admin session"}
                 </p>
               </div>
-              <Button variant="secondary" onClick={handleLogout}>
-                Logout
-              </Button>
+              <div ref={menuRef} className="relative">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-11 px-0"
+                  aria-label="Open account menu"
+                  aria-expanded={isMenuOpen}
+                  onClick={() => setIsMenuOpen((value) => !value)}
+                >
+                  <span className="text-lg leading-none">...</span>
+                </Button>
+                {isMenuOpen ? (
+                  <div className="absolute right-0 top-[calc(100%+0.75rem)] z-30 w-52 rounded-2xl border border-[var(--color-border)] bg-white p-2 shadow-xl">
+                    <button
+                      type="button"
+                      onClick={openChangePassword}
+                      className="flex w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-[var(--color-surface-muted)]"
+                    >
+                      Change password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </header>
 
           <main className="flex-1 px-5 py-6 lg:px-8 lg:py-8">{children}</main>
         </div>
       </div>
+      {isChangePasswordOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
+          <div aria-modal="true" role="dialog" className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h2 className="text-lg font-semibold text-slate-950">Change password</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Enter your new password to update the admin account for {username ?? "this session"}.
+            </p>
+            <form className="mt-6 space-y-4" onSubmit={ChangePasswordForm.handleSubmit(handleChangePasswordSubmit)}>
+              <FormField
+                label="New password"
+                htmlFor="forgot-password"
+                error={ChangePasswordForm.formState.errors.password?.message}
+              >
+                <PasswordInput
+                  id="forgot-password"
+                  autoComplete="new-password"
+                  {...ChangePasswordForm.register("password")}
+                />
+              </FormField>
+              <FormField
+                label="Confirm password"
+                htmlFor="forgot-confirm-password"
+                error={ChangePasswordForm.formState.errors.confirmPassword?.message}
+              >
+                <PasswordInput
+                  id="forgot-confirm-password"
+                  autoComplete="new-password"
+                  {...ChangePasswordForm.register("confirmPassword")}
+                />
+              </FormField>
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    ChangePasswordForm.reset();
+                    setIsChangePasswordOpen(false);
+                  }}
+                  disabled={ChangePasswordMutation.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" loading={ChangePasswordMutation.isPending}>
+                  Update password
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

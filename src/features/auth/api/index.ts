@@ -3,7 +3,13 @@
 import { apiClient } from "@/lib/axios/client";
 import { unwrapApiData } from "@/types/api";
 
-import type { AuthResponse, AuthUser, LoginPayload, RegisterPayload } from "@/features/auth/types";
+import type {
+  AuthResponse,
+  AuthUser,
+  ChangePasswordPayload,
+  LoginPayload,
+  RegisterPayload,
+} from "@/features/auth/types";
 
 function normalizeAuthResponse(payload: AuthResponse) {
   const token = payload.accessToken ?? payload.access_token ?? payload.token ?? null;
@@ -50,4 +56,9 @@ export async function login(payload: LoginPayload) {
 export async function getProfile() {
   const response = await apiClient.get("/admin/profile");
   return unwrapApiData<AuthUser>(response.data);
+}
+
+export async function ChangePassword(payload: ChangePasswordPayload) {
+  const response = await apiClient.post("/auth/change-password", payload);
+  return unwrapApiData<AuthResponse>(response.data);
 }
