@@ -54,7 +54,7 @@ export function LoginForm() {
       }
     >
       <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
-        <FormField label="Username" htmlFor="username" error={form.formState.errors.username?.message}>
+        <FormField label="Email" htmlFor="username" error={form.formState.errors.username?.message}>
           <Input id="username" autoComplete="username" {...form.register("username")} />
         </FormField>
         <FormField label="Password" htmlFor="password" error={form.formState.errors.password?.message}>
