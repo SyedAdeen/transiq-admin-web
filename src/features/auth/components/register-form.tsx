@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
+import { FormField } from "@/components/forms/form-field";
 import { useToast } from "@/components/feedback/toast-provider";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { CITY_OPTIONS_BY_PROVINCE } from "@/features/auth/constants/register-options";
 import {
   AccountInfoForm,
@@ -19,6 +21,7 @@ import {
 import { RegisterStepper } from "@/features/auth/components/register-stepper";
 import { useRegisterMutation } from "@/features/auth/hooks";
 import { registerSchema, type RegisterFormValues } from "@/features/auth/schemas/auth-schemas";
+import type { RegisterPayload } from "@/features/auth/types";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToastError } from "@/hooks/use-toast-error";
 
@@ -35,6 +38,11 @@ export function RegisterForm() {
   const showError = useToastError();
   const mutation = useRegisterMutation();
   const [currentStep, setCurrentStep] = useState(0);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [isOtpStep, setIsOtpStep] = useState(false);
+  const [pendingRegistration, setPendingRegistration] = useState<RegisterPayload | null>(null);
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -81,24 +89,26 @@ export function RegisterForm() {
     }
   }
 
-  async function onSubmit(values: RegisterFormValues) {
+  async function prepareOtpStep(values: RegisterFormValues) {
+    setPendingRegistration(buildRegisterPayload(values));
+    setOtpCode("");
+    setOtpError("");
+    setIsOtpStep(true);
+  }
+
+  async function completeRegistration() {
+    if (!pendingRegistration) {
+      setIsOtpStep(false);
+      return;
+    }
+
+    if (otpCode.trim() !== "1947") {
+      setOtpError("Invalid OTP.");
+      return;
+    }
+
     try {
-      console.log("Registration details", values);
-      await mutation.mutateAsync({
-        username: values.email,
-        password: values.password,
-        confirmPassword: values.confirmPassword,
-        businessName: values.businessName,
-        ntn: values.ntn,
-        strn: values.strn,
-        businessType: values.businessType,
-        fullName: values.fullName,
-        cnic: values.cnic.replace(/\D/g, ""),
-        phoneNumber: values.phoneNumber,
-        province: values.province,
-        city: values.city,
-        address: values.address,
-      });
+      await mutation.mutateAsync(pendingRegistration);
       pushToast({
         title: "Account created",
         description: "You can now sign in with your new credentials.",
@@ -110,10 +120,55 @@ export function RegisterForm() {
     }
   }
 
+  const shellTitle = isOtpStep ? "Verify OTP" : "Create Admin Account";
+  const shellDescription = isOtpStep
+    ? "Enter the OTP to confirm this registration before we create the account."
+    : "Register a secure console account for your operations team.";
+  const otpDigits = Array.from({ length: 4 }, (_, index) => otpCode[index] ?? "");
+
+  function handleOtpChange(index: number, value: string) {
+    const digit = value.replace(/\D/g, "").slice(-1);
+    const nextDigits = [...otpDigits];
+    nextDigits[index] = digit;
+    const nextOtp = nextDigits.join("");
+
+    setOtpCode(nextOtp);
+    if (otpError) {
+      setOtpError("");
+    }
+
+    if (digit && index < otpInputRefs.current.length - 1) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  }
+
+  function handleOtpKeyDown(index: number, event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Backspace" && !otpDigits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  }
+
+  function handleOtpPaste(event: React.ClipboardEvent<HTMLInputElement>) {
+    event.preventDefault();
+    const pastedDigits = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 4);
+
+    if (!pastedDigits) {
+      return;
+    }
+
+    setOtpCode(pastedDigits);
+    if (otpError) {
+      setOtpError("");
+    }
+
+    const focusIndex = Math.min(pastedDigits.length, 4) - 1;
+    otpInputRefs.current[focusIndex]?.focus();
+  }
+
   return (
     <AuthShell
-      title="Create Admin Account"
-      description="Register a secure console account for your operations team."
+      title={shellTitle}
+      description={shellDescription}
       footer={
         <p>
           Already have an account?{" "}
@@ -123,42 +178,120 @@ export function RegisterForm() {
         </p>
       }
     >
-      <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)}>
-        <RegisterStepper steps={STEPS} currentStep={currentStep} onStepChange={setCurrentStep} />
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-primary)]">
-            Step {currentStep + 1} of {STEPS.length}
-          </p>
-          <h3 className="text-xl font-semibold tracking-tight text-slate-950">{STEPS[currentStep].title}</h3>
-          <p className="text-sm leading-6 text-slate-600">{STEPS[currentStep].description}</p>
-        </div>
+      {isOtpStep ? (
+        <form
+          className="space-y-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void completeRegistration();
+          }}
+        >
+          <div className="space-y-1">
+            <p className="mb-4 text-lg font-semibold uppercase tracking-[0.24em] text-[var(--color-primary)]">
+              OTP Verification
+            </p>
+            <h3 className="text-xl font-semibold tracking-tight text-slate-950">Confirm registration</h3>
+            <p className="text-sm leading-6 text-slate-600">
+              Use the one-time password to continue with account creation.
+            </p>
+          </div>
 
-        {currentStep === 0 ? <AccountInfoForm form={form} /> : null}
-        {currentStep === 1 ? <BusinessInfoForm form={form} /> : null}
-        {currentStep === 2 ? <OwnerDetailsForm form={form} /> : null}
-        {currentStep === 3 ? <AddressForm form={form} cityOptions={cityOptions} /> : null}
+          <FormField label="OTP" htmlFor="otp-0" error={otpError} hint="For now, use the hardcoded OTP shared for testing.">
+            <div className="grid grid-cols-4 gap-3">
+              {otpDigits.map((digit, index) => (
+                <Input
+                  key={index}
+                  id={`otp-${index}`}
+                  ref={(element) => {
+                    otpInputRefs.current[index] = element;
+                  }}
+                  value={digit}
+                  onChange={(event) => handleOtpChange(index, event.target.value)}
+                  onKeyDown={(event) => handleOtpKeyDown(index, event)}
+                  onPaste={handleOtpPaste}
+                  inputMode="numeric"
+                  autoComplete={index === 0 ? "one-time-code" : "off"}
+                  maxLength={1}
+                  className="h-14 text-center text-xl font-semibold tracking-[0.2em]"
+                />
+              ))}
+            </div>
+          </FormField>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setCurrentStep((step) => Math.max(step - 1, 0))}
-            disabled={currentStep === 0 || mutation.isPending}
-            className="w-full sm:w-auto"
-          >
-            Previous
-          </Button>
-          {currentStep < STEPS.length - 1 ? (
-            <Button type="button" onClick={goToNextStep} className="w-full sm:w-auto">
-              Next
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setIsOtpStep(false);
+                setOtpError("");
+              }}
+              disabled={mutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              Back
             </Button>
-          ) : (
             <Button type="submit" loading={mutation.isPending} className="w-full sm:w-auto">
-              Create account
+              Verify OTP
             </Button>
-          )}
-        </div>
-      </form>
+          </div>
+        </form>
+      ) : (
+        <form className="space-y-6" onSubmit={form.handleSubmit(prepareOtpStep)}>
+          <RegisterStepper steps={STEPS} currentStep={currentStep} onStepChange={setCurrentStep} />
+          <div className="space-y-1">
+            <p className="mb-4 text-lg font-semibold uppercase tracking-[0.24em] text-[var(--color-primary)]">
+              Step {currentStep + 1} of {STEPS.length}
+            </p>
+            <h3 className="text-xl font-semibold tracking-tight text-slate-950">{STEPS[currentStep].title}</h3>
+            <p className="text-sm leading-6 text-slate-600">{STEPS[currentStep].description}</p>
+          </div>
+
+          {currentStep === 0 ? <AccountInfoForm form={form} /> : null}
+          {currentStep === 1 ? <BusinessInfoForm form={form} /> : null}
+          {currentStep === 2 ? <OwnerDetailsForm form={form} /> : null}
+          {currentStep === 3 ? <AddressForm form={form} cityOptions={cityOptions} /> : null}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setCurrentStep((step) => Math.max(step - 1, 0))}
+              disabled={currentStep === 0 || mutation.isPending}
+              className="w-full sm:w-auto"
+            >
+              Previous
+            </Button>
+            {currentStep < STEPS.length - 1 ? (
+              <Button type="button" onClick={goToNextStep} className="w-full sm:w-auto">
+                Next
+              </Button>
+            ) : (
+              <Button type="submit" loading={mutation.isPending} className="w-full sm:w-auto">
+                Create account
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
     </AuthShell>
   );
+}
+
+function buildRegisterPayload(values: RegisterFormValues): RegisterPayload {
+  return {
+    username: values.email,
+    password: values.password,
+    confirmPassword: values.confirmPassword,
+    businessName: values.businessName,
+    ntn: values.ntn,
+    strn: values.strn,
+    businessType: values.businessType,
+    fullName: values.fullName,
+    cnic: values.cnic.replace(/\D/g, ""),
+    phoneNumber: values.phoneNumber,
+    province: values.province,
+    city: values.city,
+    address: values.address,
+  };
 }

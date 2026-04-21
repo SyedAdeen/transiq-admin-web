@@ -33,7 +33,7 @@ export function LoginForm() {
   async function onSubmit(values: LoginFormValues) {
     try {
       await mutation.mutateAsync(values);
-      pushToast({ title: "Welcome back", description: "Your session is ready.", tone: "success" });
+      pushToast({ title: "Welcome", description: "Your session is ready.", tone: "success" });
       router.replace(searchParams.get("next") ?? APP_ROUTES.dashboard);
     } catch (error) {
       showError(error, "Unable to sign in");
