@@ -10,6 +10,7 @@ import { FormField } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Input } from "@/components/ui/input";
 import { useLoginMutation } from "@/features/auth/hooks";
+import { PasswordInput } from "@/features/auth/components/password-input";
 import { loginSchema, type LoginFormValues } from "@/features/auth/schemas/auth-schemas";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -58,7 +59,7 @@ export function LoginForm() {
           <Input id="username" autoComplete="username" {...form.register("username")} />
         </FormField>
         <FormField label="Password" htmlFor="password" error={form.formState.errors.password?.message}>
-          <Input id="password" type="password" autoComplete="current-password" {...form.register("password")} />
+          <PasswordInput id="password" autoComplete="current-password" {...form.register("password")} />
         </FormField>
         <label className="flex items-center gap-3 text-sm text-slate-600">
           <input type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("remember")} />
