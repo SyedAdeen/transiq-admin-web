@@ -116,9 +116,9 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-foreground)]">
-      <div className="mx-auto grid min-h-screen lg:h-screen lg:grid-cols-[280px_minmax(0,1fr)] lg:overflow-hidden">
-        <aside className="border-b border-[var(--color-border)] bg-[#103d2c] px-6 py-6 text-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-r lg:border-b-0">
+    <div className="h-screen overflow-hidden bg-[var(--color-canvas)] text-[var(--color-foreground)]">
+      <div className="mx-auto grid h-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1">
+        <aside className="border-b border-[var(--color-border)] bg-[#103d2c] px-6 py-6 text-white lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">Transiq</p>
             <h2 className="mt-2 text-2xl font-semibold">e-Bilty Admin</h2>
@@ -148,7 +148,7 @@ export function AppShell({
           </nav>
         </aside>
 
-        <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-y-auto">
+        <div className="flex min-h-0 flex-col overflow-hidden lg:h-full">
           <header className="sticky top-0 z-20 border-b border-[var(--color-border)] bg-white/85 px-5 py-4 backdrop-blur lg:px-8">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -168,7 +168,20 @@ export function AppShell({
                   aria-expanded={isMenuOpen}
                   onClick={() => setIsMenuOpen((value) => !value)}
                 >
-                  <span className="text-lg leading-none">...</span>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none" />
+                    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+                    <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none" />
+                  </svg>
                 </Button>
                 {isMenuOpen ? (
                   <div className="absolute right-0 top-[calc(100%+0.75rem)] z-30 w-52 rounded-2xl border border-[var(--color-border)] bg-white p-2 shadow-xl">
@@ -192,7 +205,7 @@ export function AppShell({
             </div>
           </header>
 
-          <main className="flex-1 px-5 py-6 lg:px-8 lg:py-8">{children}</main>
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 lg:px-8 lg:py-8">{children}</main>
         </div>
       </div>
       {isChangePasswordOpen ? (
