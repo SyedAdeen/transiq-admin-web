@@ -18,6 +18,11 @@ import {
   biltyStatusSchema,
   type BiltyStatusFormValues,
 } from "@/features/bilty/schemas/bilty-schema";
+import {
+  formatBiltyCurrencyAmount,
+  formatBiltyDateOnly,
+  getBiltyCompanyName,
+} from "@/features/bilty/utils/bilty-form";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate } from "@/lib/utils/format";
 import { useToastError } from "@/hooks/use-toast-error";
@@ -54,6 +59,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   }
 
   const bilty = biltyQuery.data;
+  const companyName = getBiltyCompanyName();
 
   if (!bilty) {
     return <ErrorState description="Bilty details are unavailable right now." />;
@@ -65,64 +71,151 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
         eyebrow="Shipment movement"
         title={bilty.biltyNumber ? `Bilty ${bilty.biltyNumber}` : "Bilty details"}
         description="Review route details, assignment information, and shipment progress."
+        actions={
+          bilty.qrCode ? (
+            <div className="rounded-2xl border border-[var(--color-border)] bg-white p-3">
+              <Image
+                src={bilty.qrCode}
+                alt={`QR code for ${bilty.biltyNumber ?? "this bilty"}`}
+                width={128}
+                height={128}
+                className="h-28 w-28 rounded-xl border border-[var(--color-border)] bg-white p-2 object-contain"
+              />
+            </div>
+          ) : null
+        }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-        <Card>
-          <div className="flex items-start justify-between gap-4">
+      <Card>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-950">Status</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Keep movement visibility current for dispatch and delivery teams.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4 lg:min-w-[320px]">
             <div>
               <p className="text-sm font-semibold text-[var(--color-primary)]">Current status</p>
               <div className="mt-3">
                 <StatusBadge status={bilty.status} />
               </div>
             </div>
+            <form className="space-y-4" onSubmit={form.handleSubmit(handleStatusUpdate)}>
+              <Select {...form.register("status")}>
+                {statusOptions.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </Select>
+              <p className="min-h-5 text-xs text-rose-600">{form.formState.errors.status?.message ?? " "}</p>
+              <Button type="submit" loading={statusMutation.isPending}>
+                Update status
+              </Button>
+            </form>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="flex flex-col gap-3 border-b border-[var(--color-border)] pb-5">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <h2 className="text-lg font-semibold text-slate-950">Bilty details</h2>
             <p className="text-sm text-slate-500">{formatDate(bilty.createdAt)}</p>
           </div>
-
-          <dl className="mt-6 grid gap-5 sm:grid-cols-2">
-            <Detail label="Origin" value={bilty.origin} />
-            <Detail label="Destination" value={bilty.destination} />
-            <Detail label="Route" value={bilty.route} />
-            <Detail label="Driver" value={bilty.driver?.name ?? "N/A"} />
-            <Detail label="Vehicle" value={bilty.vehicle?.vehicleNumber ?? "N/A"} />
-            <Detail label="Bilty number" value={bilty.biltyNumber ?? bilty.id} />
-            {bilty.qrCode ? (
-              <Detail
-                label="QR code"
-                value={
-                  <Image
-                    src={bilty.qrCode}
-                    alt={`QR code for ${bilty.biltyNumber ?? "this bilty"}`}
-                    width={128}
-                    height={128}
-                    className="h-32 w-32 rounded-xl border border-[var(--color-border)] bg-white p-2 object-contain"
-                  />
-                }
-              />
-            ) : null}
-          </dl>
-        </Card>
-
-        <Card>
-          <h2 className="text-lg font-semibold text-slate-950">Update status</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Keep movement visibility current for dispatch and delivery teams.
+          <p className="text-sm leading-6 text-slate-600">
+            View shipment information, assignment records, financial values, and delivery timeline in one place.
           </p>
-          <form className="mt-5 space-y-4" onSubmit={form.handleSubmit(handleStatusUpdate)}>
-            <Select {...form.register("status")}>
-              {statusOptions.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </Select>
-            <p className="min-h-5 text-xs text-rose-600">{form.formState.errors.status?.message ?? " "}</p>
-            <Button type="submit" loading={statusMutation.isPending}>
-              Update status
-            </Button>
-          </form>
-        </Card>
-      </div>
+        </div>
+
+        <div className="mt-6 space-y-6">
+          <DetailSection
+            title="Header"
+            items={[
+              { label: "Company Name", value: companyName },
+              { label: "Bilty Number", value: bilty.biltyNumber ?? bilty.id },
+              { label: "Date", value: formatBiltyDateOnly(bilty.date ?? bilty.createdAt) },
+            ]}
+          />
+          <DetailSection
+            title="Transport Info"
+            items={[
+              { label: "Vehicle Number", value: bilty.vehicle?.vehicleNumber ?? "N/A" },
+              { label: "Driver Name", value: bilty.driver?.name ?? "N/A" },
+              { label: "Driver Mobile", value: bilty.driver?.phoneNumber ?? "N/A" },
+              { label: "Driver License", value: bilty.driver?.licenseNumber ?? "N/A" },
+            ]}
+          />
+          <DetailSection
+            title="Route"
+            items={[
+              { label: "Origin", value: bilty.origin },
+              { label: "Destination", value: bilty.destination },
+              { label: "Route", value: bilty.route ?? "N/A" },
+            ]}
+          />
+          <DetailSection
+            title="Sender / Receiver"
+            items={[
+              { label: "Sender Name", value: bilty.senderName ?? "N/A" },
+              { label: "Sender Phone", value: bilty.senderPhoneNumber ?? "N/A" },
+              { label: "Receiver Name", value: bilty.receiverName ?? "N/A" },
+              { label: "Receiver Phone", value: bilty.receiverPhoneNumber ?? "N/A" },
+            ]}
+          />
+          <DetailSection
+            title="Goods"
+            items={[
+              { label: "Serial Number", value: bilty.serialNumber ?? "N/A" },
+              { label: "Particular", value: <ParticularList value={bilty.particular} /> },
+              { label: "Factor", value: bilty.factor ?? "N/A" },
+              { label: "Quantity", value: bilty.quantity?.toString() ?? "N/A" },
+              { label: "Weight", value: bilty.weightTotal?.toString() ?? "N/A" },
+              { label: "Total Fare", value: formatBiltyCurrencyAmount(bilty.totalFare, bilty.currency) },
+            ]}
+          />
+          <DetailSection
+            title="Financial"
+            items={[
+              { label: "Advance Received", value: formatBiltyCurrencyAmount(bilty.advanceReceived, bilty.currency) },
+              {
+                label: "Balance Receivable",
+                value: formatBiltyCurrencyAmount(bilty.balanceReceivable, bilty.currency),
+              },
+              { label: "Currency", value: bilty.currency ?? "N/A" },
+            ]}
+          />
+          <DetailSection
+            title="Timeline"
+            items={[
+              { label: "Issue Date & Time", value: formatDate(bilty.issueDateTime) },
+              { label: "Issued By", value: bilty.issuedBy ?? "N/A" },
+              { label: "Departure", value: formatDate(bilty.departureDateTime) },
+              { label: "Arrival", value: formatDate(bilty.arrivalDateTime) },
+            ]}
+          />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function DetailSection({
+  title,
+  items,
+}: {
+  title: string;
+  items: Array<{ label: string; value: ReactNode }>;
+}) {
+  return (
+    <div className="space-y-3">
+      <h2 className="text-base font-semibold text-slate-950">{title}</h2>
+      <dl className="grid gap-5 sm:grid-cols-2">
+        {items.map((item) => (
+          <Detail key={item.label} label={item.label} value={item.value} />
+        ))}
+      </dl>
     </div>
   );
 }
@@ -133,5 +226,26 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
       <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</dt>
       <dd className="mt-2 text-sm font-medium text-slate-900">{value}</dd>
     </div>
+  );
+}
+
+function ParticularList({ value }: { value?: string | null }) {
+  const items = (value ?? "")
+    .split(/\r?\n/)
+    .map((item) => item.replace(/^\s*-\s*/, "").trim())
+    .filter(Boolean);
+
+  if (!items.length) {
+    return "N/A";
+  }
+
+  return (
+    <ul className="space-y-1 pl-5 text-sm font-medium text-slate-900">
+      {items.map((item, index) => (
+        <li key={`${item}-${index}`} className="list-disc">
+          {item}
+        </li>
+      ))}
+    </ul>
   );
 }

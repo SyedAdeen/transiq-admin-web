@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/feedback/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable } from "@/components/tables/data-table";
 import { SearchInput } from "@/components/ui/search-input";
+import { Select } from "@/components/ui/select";
 import { useBiltiesQuery } from "@/features/bilty/hooks";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,28 +19,34 @@ import { formatDate } from "@/lib/utils/format";
 
 export function BiltyListClient() {
   const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
   const biltiesQuery = useBiltiesQuery();
+  const statusOptions = useMemo(() => {
+    const uniqueStatuses = Array.from(new Set((biltiesQuery.data ?? []).map((bilty) => bilty.status).filter(Boolean)));
+    return ["ALL", ...uniqueStatuses];
+  }, [biltiesQuery.data]);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    if (!needle) {
-      return biltiesQuery.data ?? [];
-    }
+    return (biltiesQuery.data ?? []).filter((bilty) => {
+      const matchesStatus = status === "ALL" || bilty.status === status;
+      const matchesSearch =
+        !needle ||
+        [
+          bilty.biltyNumber ?? "",
+          bilty.driver?.name ?? "",
+          bilty.vehicle?.vehicleNumber ?? "",
+          bilty.origin,
+          bilty.destination,
+          bilty.status,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle);
 
-    return (biltiesQuery.data ?? []).filter((bilty) =>
-      [
-        bilty.biltyNumber ?? "",
-        bilty.driver?.name ?? "",
-        bilty.vehicle?.vehicleNumber ?? "",
-        bilty.origin,
-        bilty.destination,
-        bilty.status,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle),
-    );
-  }, [biltiesQuery.data, search]);
+      return matchesStatus && matchesSearch;
+    });
+  }, [biltiesQuery.data, search, status]);
 
   if (biltiesQuery.isLoading) {
     return <LoadingState label="Loading bilty records..." />;
@@ -64,14 +71,27 @@ export function BiltyListClient() {
           </Link>
         }
       />
-      <SearchInput value={search} onChange={setSearch} placeholder="Search bilty records" />
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+        <SearchInput value={search} onChange={setSearch} placeholder="Search bilty records" />
+        <Select value={status} onChange={(event) => setStatus(event.target.value)}>
+          {statusOptions.map((option) => (
+            <option key={option} value={option}>
+              {option === "ALL" ? "All statuses" : option}
+            </option>
+          ))}
+        </Select>
+      </div>
       <DataTable
         data={filtered}
         rowKey={(bilty) => bilty.id}
         empty={
           <EmptyState
             title="No bilty records found"
-            description={search ? "Try a different keyword." : "Create the first bilty to begin route tracking."}
+            description={
+              search || status !== "ALL"
+                ? "Try a different keyword or status filter."
+                : "Create the first bilty to begin route tracking."
+            }
           />
         }
         columns={[
