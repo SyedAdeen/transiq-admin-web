@@ -117,8 +117,8 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-foreground)]">
-      <div className="mx-auto grid min-h-screen lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="border-b border-[var(--color-border)] bg-[#103d2c] px-6 py-6 text-white lg:border-r lg:border-b-0">
+      <div className="mx-auto grid min-h-screen lg:h-screen lg:grid-cols-[280px_minmax(0,1fr)] lg:overflow-hidden">
+        <aside className="border-b border-[var(--color-border)] bg-[#103d2c] px-6 py-6 text-white lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-r lg:border-b-0">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">Transiq</p>
             <h2 className="mt-2 text-2xl font-semibold">e-Bilty Admin</h2>
@@ -148,7 +148,7 @@ export function AppShell({
           </nav>
         </aside>
 
-        <div className="flex min-h-screen flex-col">
+        <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-y-auto">
           <header className="sticky top-0 z-20 border-b border-[var(--color-border)] bg-white/85 px-5 py-4 backdrop-blur lg:px-8">
             <div className="flex items-center justify-between gap-4">
               <div>

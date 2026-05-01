@@ -109,6 +109,9 @@ export function DriversPageClient() {
             header: "Actions",
             render: (driver) => (
               <div className="flex gap-3">
+                <Link href={APP_ROUTES.driverDetails(driver.id)} className="font-medium text-slate-600">
+                  Details
+                </Link>
                 <Link href={`/drivers/${driver.id}`} className="font-medium text-[var(--color-primary)]">
                   Edit
                 </Link>
