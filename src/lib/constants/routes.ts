@@ -10,4 +10,6 @@ export const APP_ROUTES = {
   newVehicle: "/vehicles/new",
   bilty: "/bilty",
   newBilty: "/bilty/new",
+  biltyDetails: (id: string) => `/bilty/${id}/details`,
+  publicBilty: (id: string) => `/bilty/${id}`,
 } as const;

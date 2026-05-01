@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -11,12 +12,19 @@ import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { getErrorMessage } from "@/lib/utils/errors";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  useAuthGuard({ requireAuth: true });
+  const pathname = usePathname();
+  const isPublicBiltyPage = /^\/bilty\/[^/]+$/.test(pathname);
 
-  const profileQuery = useProfileQuery(true);
+  useAuthGuard({ enabled: !isPublicBiltyPage, requireAuth: true });
+
+  const profileQuery = useProfileQuery(!isPublicBiltyPage);
   const setSession = useAuthStore((state) => state.setSession);
 
   useEffect(() => {
+    if (isPublicBiltyPage) {
+      return;
+    }
+
     const previousHtmlOverflow = document.documentElement.style.overflow;
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlHeight = document.documentElement.style.height;
@@ -33,13 +41,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       document.documentElement.style.height = previousHtmlHeight;
       document.body.style.height = previousBodyHeight;
     };
-  }, []);
+  }, [isPublicBiltyPage]);
 
   useEffect(() => {
-    if (profileQuery.data) {
+    if (!isPublicBiltyPage && profileQuery.data) {
       setSession({ user: profileQuery.data });
     }
-  }, [profileQuery.data, setSession]);
+  }, [isPublicBiltyPage, profileQuery.data, setSession]);
+
+  if (isPublicBiltyPage) {
+    return <>{children}</>;
+  }
 
   if (profileQuery.isLoading) {
     return <LoadingState label="Loading your workspace..." />;

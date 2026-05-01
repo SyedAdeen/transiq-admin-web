@@ -192,7 +192,7 @@ function BiltyTable({
           header: "Bilty number",
           render: (row) =>
             row.id ? (
-              <Link href={`${APP_ROUTES.bilty}/${row.id}`} className="font-medium text-[var(--color-primary)]">
+              <Link href={APP_ROUTES.biltyDetails(row.id)} className="font-medium text-[var(--color-primary)]">
                 {row.biltyNumber}
               </Link>
             ) : (

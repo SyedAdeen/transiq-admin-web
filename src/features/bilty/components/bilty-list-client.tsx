@@ -106,7 +106,7 @@ export function BiltyListClient() {
             key: "actions",
             header: "Actions",
             render: (bilty) => (
-              <Link href={`/bilty/${bilty.id}`} className="font-medium text-[var(--color-primary)]">
+              <Link href={APP_ROUTES.biltyDetails(bilty.id)} className="font-medium text-[var(--color-primary)]">
                 View details
               </Link>
             ),

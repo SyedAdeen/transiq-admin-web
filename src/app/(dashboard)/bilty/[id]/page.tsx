@@ -1,10 +1,10 @@
-import { BiltyDetailClient } from "@/features/bilty/components/bilty-detail-client";
+import { BiltyPublicPdfPage } from "@/features/bilty/components/bilty-public-pdf-page";
 
-export default async function BiltyDetailPage({
+export default async function BiltyPublicPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <BiltyDetailClient biltyId={id} />;
+  return <BiltyPublicPdfPage biltyId={id} />;
 }

@@ -7,15 +7,20 @@ import { APP_ROUTES } from "@/lib/constants/routes";
 import { getStoredAuthToken } from "@/lib/utils/auth";
 
 type UseAuthGuardOptions = {
+  enabled?: boolean;
   requireAuth: boolean;
   redirectTo?: string;
 };
 
-export function useAuthGuard({ requireAuth, redirectTo }: UseAuthGuardOptions) {
+export function useAuthGuard({ enabled = true, requireAuth, redirectTo }: UseAuthGuardOptions) {
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     const token = getStoredAuthToken();
 
     if (requireAuth && !token) {
@@ -26,5 +31,5 @@ export function useAuthGuard({ requireAuth, redirectTo }: UseAuthGuardOptions) {
     if (!requireAuth && token) {
       router.replace(redirectTo ?? APP_ROUTES.dashboard);
     }
-  }, [pathname, redirectTo, requireAuth, router]);
+  }, [enabled, pathname, redirectTo, requireAuth, router]);
 }
