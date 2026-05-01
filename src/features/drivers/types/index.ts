@@ -65,7 +65,6 @@ export type DriverPayload = {
   idCardBackImage: string;
   latestPicture: string;
   gender: DriverGender;
-  relationType: DriverRelationType;
   dateOfBirth: string;
   idIssueDate: string;
   idExpiryDate: string;

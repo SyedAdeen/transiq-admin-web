@@ -236,7 +236,6 @@ function getDriverFormDefaults(defaultValues?: Partial<DriverFormValues>): Defau
     idCardBackImage: defaultValues?.idCardBackImage ?? "",
     latestPicture: defaultValues?.latestPicture ?? "",
     gender: defaultValues?.gender,
-    relationType: defaultValues?.relationType,
     dateOfBirth: defaultValues?.dateOfBirth ?? "",
     idIssueDate: defaultValues?.idIssueDate ?? "",
     idExpiryDate: defaultValues?.idExpiryDate ?? "",

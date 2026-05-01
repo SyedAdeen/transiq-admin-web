@@ -4,7 +4,6 @@ import type {
   DriverEmergencyRelation,
   DriverGender,
   DriverPayload,
-  DriverRelationType,
 } from "@/features/drivers/types";
 import type { DriverFormValues } from "@/features/drivers/schemas/driver-schema";
 import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
@@ -14,12 +13,6 @@ export const genderOptions: ReadonlyArray<{ value: DriverGender; label: string }
   { value: "FEMALE", label: "Female" },
   { value: "OTHER", label: "Other" },
 ];
-
-export const relationTypeOptions = [
-  { value: "S/O", label: "S/O" },
-  { value: "W/O", label: "W/O" },
-  { value: "D/O", label: "D/O" },
-] as const;
 
 export const emergencyRelationOptions: ReadonlyArray<{ value: DriverEmergencyRelation; label: string }> = [
   { value: "FATHER", label: "Father" },
@@ -53,18 +46,6 @@ export const approvedVehicleTypeOptions = [
   { value: "Mazda", label: "Mazda" },
   { value: "Tanker", label: "Tanker" },
 ] as const;
-
-const relationTypeToApiMap: Record<(typeof relationTypeOptions)[number]["value"], DriverRelationType> = {
-  "S/O": "S_O",
-  "W/O": "W_O",
-  "D/O": "D_O",
-};
-
-const relationTypeFromApiMap: Record<DriverRelationType, (typeof relationTypeOptions)[number]["value"]> = {
-  S_O: "S/O",
-  W_O: "W/O",
-  D_O: "D/O",
-};
 
 const bloodGroupToApiMap: Record<(typeof bloodGroupOptions)[number]["value"], DriverBloodGroup> = {
   "A+": "A_POS",
@@ -127,7 +108,6 @@ export function mapDriverToFormValues(driver?: Driver): Partial<DriverFormValues
     idCardBackImage: driver.idCardBackImage ?? "",
     latestPicture: driver.latestPicture ?? "",
     gender: driver.gender ?? undefined,
-    relationType: driver.relationType ? relationTypeFromApiMap[driver.relationType] : undefined,
     dateOfBirth: toDateInputValue(driver.dateOfBirth),
     idIssueDate: toDateInputValue(driver.idIssueDate),
     idExpiryDate: toDateInputValue(driver.idExpiryDate),
@@ -151,7 +131,6 @@ export function mapDriverFormValuesToPayload(values: DriverFormValues): DriverPa
   return {
     ...values,
     cnic: values.cnic.replace(/\D/g, ""),
-    relationType: relationTypeToApiMap[values.relationType],
     dateOfBirth: toIsoDateString(values.dateOfBirth),
     idIssueDate: toIsoDateString(values.idIssueDate),
     idExpiryDate: toIsoDateString(values.idExpiryDate),
