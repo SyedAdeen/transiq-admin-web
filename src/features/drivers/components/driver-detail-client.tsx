@@ -50,13 +50,13 @@ function DriverImageCard({ label, src }: { label: string; src?: string | null })
           <Image
             src={src}
             alt={label}
-            width={240}
-            height={180}
+            width={640}
+            height={420}
             unoptimized
-            className="h-44 w-full rounded-2xl border border-[var(--color-border)] bg-white object-cover"
+            className="h-56 w-full rounded-2xl border border-[var(--color-border)] bg-white object-contain p-3"
           />
         ) : (
-          <div className="flex h-44 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-white text-sm text-slate-500">
+          <div className="flex h-56 items-center justify-center rounded-2xl border border-[var(--color-border)] bg-white text-sm text-slate-500">
             No image available
           </div>
         )}
@@ -84,21 +84,40 @@ export function DriverDetailClient({ driverId }: { driverId: string }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Driver registry"
-        title={driver.name}
-        description="Review personal records, license details, emergency information, and uploaded driver images."
-        actions={
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-4">
+          <div className="overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white">
+            {driver.latestPicture ? (
+              <Image
+                src={driver.latestPicture}
+                alt={driver.name}
+                width={112}
+                height={112}
+                unoptimized
+                className="h-24 w-24 object-cover lg:h-28 lg:w-28"
+              />
+            ) : (
+              <div className="flex h-24 w-24 items-center justify-center bg-[var(--color-surface-muted)] text-sm text-slate-500 lg:h-28 lg:w-28">
+                N/A
+              </div>
+            )}
+          </div>
+          <PageHeader
+            eyebrow="Driver registry"
+            title={driver.name}
+            description="Review personal records, license details, emergency information, and uploaded driver images."
+          />
+        </div>
+        <div className="flex flex-wrap gap-3">
           <Link href={`/drivers/${driver.id}`} className={`${buttonVariants()} !text-white hover:!text-white visited:!text-white`}>
             Edit driver
           </Link>
-        }
-      />
+        </div>
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         <DriverImageCard label="ID Card Front" src={driver.idCardFrontImage} />
         <DriverImageCard label="ID Card Back" src={driver.idCardBackImage} />
-        <DriverImageCard label="Latest Picture" src={driver.latestPicture} />
         <DriverImageCard label="License Front" src={driver.licenseFrontImage} />
         <DriverImageCard label="License Back" src={driver.licenseBackImage} />
       </div>

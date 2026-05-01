@@ -17,6 +17,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const setSession = useAuthStore((state) => state.setSession);
 
   useEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlHeight = document.documentElement.style.height;
+    const previousBodyHeight = document.body.style.height;
+
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.height = "100%";
+    document.body.style.height = "100%";
+
+    return () => {
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.height = previousHtmlHeight;
+      document.body.style.height = previousBodyHeight;
+    };
+  }, []);
+
+  useEffect(() => {
     if (profileQuery.data) {
       setSession({ user: profileQuery.data });
     }
