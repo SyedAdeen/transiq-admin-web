@@ -13,6 +13,10 @@ import {
   useUpdateDriverMutation,
 } from "@/features/drivers/hooks";
 import type { DriverFormValues } from "@/features/drivers/schemas/driver-schema";
+import {
+  mapDriverFormValuesToPayload,
+  mapDriverToFormValues,
+} from "@/features/drivers/utils/driver-form-mappers";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -28,10 +32,7 @@ export function DriverEditorClient({ driverId }: { driverId?: string }) {
   const showError = useToastError();
 
   async function handleSubmit(values: DriverFormValues) {
-    const payload = {
-      ...values,
-      cnic: values.cnic.replace(/\D/g, ""),
-    };
+    const payload = mapDriverFormValuesToPayload(values);
 
     try {
       if (isEdit && driverId) {
@@ -65,7 +66,7 @@ export function DriverEditorClient({ driverId }: { driverId?: string }) {
       />
       <Card>
         <DriverForm
-          defaultValues={detailQuery.data}
+          defaultValues={mapDriverToFormValues(detailQuery.data)}
           onSubmit={handleSubmit}
           loading={createMutation.isPending || updateMutation.isPending}
         />
