@@ -5,6 +5,55 @@ import { unwrapApiData } from "@/types/api";
 
 import type { AssignDriverPayload, Vehicle, VehiclePayload } from "@/features/vehicles/types";
 
+function hasRegistrationCardFiles(payload: VehiclePayload) {
+  return Boolean(payload.registrationCardFront || payload.registrationCardBack);
+}
+
+function appendIfPresent(formData: FormData, key: string, value: string | number | boolean | File | null | undefined) {
+  if (value === undefined || value === null || value === "") {
+    return;
+  }
+
+  formData.append(key, value instanceof File ? value : String(value));
+}
+
+function toVehicleFormData(payload: VehiclePayload) {
+  const formData = new FormData();
+
+  appendIfPresent(formData, "vehicleNumber", payload.vehicleNumber);
+  appendIfPresent(formData, "type", payload.type);
+  appendIfPresent(formData, "driverId", payload.driverId);
+  appendIfPresent(formData, "registrationCardFront", payload.registrationCardFront);
+  appendIfPresent(formData, "registrationCardBack", payload.registrationCardBack);
+  appendIfPresent(formData, "ownerName", payload.ownerName);
+  appendIfPresent(formData, "fatherHusbandName", payload.fatherHusbandName);
+  appendIfPresent(formData, "cnic", payload.cnic);
+  appendIfPresent(formData, "engineNumber", payload.engineNumber);
+  appendIfPresent(formData, "chassisNumber", payload.chassisNumber);
+  appendIfPresent(formData, "importPurchaseDate", payload.importPurchaseDate);
+  appendIfPresent(formData, "registrationDate", payload.registrationDate);
+  appendIfPresent(formData, "make", payload.make);
+  appendIfPresent(formData, "seatingCapacity", payload.seatingCapacity);
+  appendIfPresent(formData, "makerName", payload.makerName);
+  appendIfPresent(formData, "horsePowerCc", payload.horsePowerCc);
+  appendIfPresent(formData, "bodyType", payload.bodyType);
+  appendIfPresent(formData, "manufacturingYear", payload.manufacturingYear);
+  appendIfPresent(formData, "color", payload.color);
+  appendIfPresent(formData, "fuelCapacity", payload.fuelCapacity);
+  appendIfPresent(formData, "taxPaidUpTo", payload.taxPaidUpTo);
+  appendIfPresent(formData, "taxPaidLifetime", payload.taxPaidLifetime);
+
+  return formData;
+}
+
+function toJsonVehiclePayload(payload: VehiclePayload) {
+  const jsonPayload = { ...payload };
+  delete jsonPayload.registrationCardFront;
+  delete jsonPayload.registrationCardBack;
+
+  return jsonPayload;
+}
+
 export async function getVehicles() {
   const response = await apiClient.get("/vehicles");
   return unwrapApiData<Vehicle[]>(response.data);
@@ -16,12 +65,14 @@ export async function getVehicle(id: string) {
 }
 
 export async function createVehicle(payload: VehiclePayload) {
-  const response = await apiClient.post("/vehicles", payload);
+  const body = hasRegistrationCardFiles(payload) ? toVehicleFormData(payload) : toJsonVehiclePayload(payload);
+  const response = await apiClient.post("/vehicles", body);
   return unwrapApiData<Vehicle>(response.data);
 }
 
 export async function updateVehicle(id: string, payload: VehiclePayload) {
-  const response = await apiClient.patch(`/vehicles/${id}`, payload);
+  const body = hasRegistrationCardFiles(payload) ? toVehicleFormData(payload) : toJsonVehiclePayload(payload);
+  const response = await apiClient.patch(`/vehicles/${id}`, body);
   return unwrapApiData<Vehicle>(response.data);
 }
 

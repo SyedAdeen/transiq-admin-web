@@ -15,6 +15,7 @@ import { useToastError } from "@/hooks/use-toast-error";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
+import { formatCnic } from "@/lib/utils/format";
 
 import { AssignDriverDialog } from "@/features/vehicles/components/assign-driver-dialog";
 import { useDeleteVehicleMutation, useVehiclesQuery } from "@/features/vehicles/hooks";
@@ -36,7 +37,19 @@ export function VehiclesPageClient() {
     }
 
     return (vehiclesQuery.data ?? []).filter((vehicle) =>
-      [vehicle.vehicleNumber, vehicle.type, vehicle.driver?.name ?? ""].join(" ").toLowerCase().includes(needle),
+      [
+        vehicle.vehicleNumber,
+        vehicle.type,
+        vehicle.ownerName ?? "",
+        vehicle.cnic ?? "",
+        vehicle.engineNumber ?? "",
+        vehicle.chassisNumber ?? "",
+        vehicle.make ?? "",
+        vehicle.driver?.name ?? "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
     );
   }, [search, vehiclesQuery.data]);
 
@@ -94,6 +107,11 @@ export function VehiclesPageClient() {
         columns={[
           { key: "number", header: "Vehicle number", render: (vehicle) => <strong>{vehicle.vehicleNumber}</strong> },
           { key: "type", header: "Type", render: (vehicle) => vehicle.type },
+          {
+            key: "owner",
+            header: "Registration owner",
+            render: (vehicle) => vehicle.ownerName ? `${vehicle.ownerName} (${formatCnic(vehicle.cnic)})` : "N/A",
+          },
           {
             key: "driver",
             header: "Assigned driver",
