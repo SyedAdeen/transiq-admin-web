@@ -44,7 +44,7 @@ export const vehicleSchema = z.object({
   registrationDate: requiredDate("Registration date"),
   make: requiredString("Make"),
   seatingCapacity: requiredPositiveInteger("Seating capacity"),
-  makerName: requiredString("Maker name"),
+  makerName: requiredString("Maker name").max(30, "Maker name must be 30 characters or fewer."),
   horsePowerCc: requiredPositiveInteger("Horse power/CC"),
   bodyType: requiredString("Body type"),
   manufacturingYear: requiredPositiveInteger("Manufacturing year"),

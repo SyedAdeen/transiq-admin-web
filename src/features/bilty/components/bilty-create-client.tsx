@@ -8,7 +8,7 @@ import { useToast } from "@/components/feedback/toast-provider";
 import { BiltyForm } from "@/features/bilty/components/bilty-form";
 import { useCreateBiltyMutation } from "@/features/bilty/hooks";
 import type { BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
-import { transformBiltyFormValuesToPayload } from "@/features/bilty/utils/bilty-form";
+import { transformBiltyFormValuesToPayload, type NormalizedTransportType } from "@/features/bilty/utils/bilty-form";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToastError } from "@/hooks/use-toast-error";
 
@@ -18,9 +18,9 @@ export function BiltyCreateClient() {
   const { pushToast } = useToast();
   const showError = useToastError();
 
-  async function handleSubmit(values: BiltyFormValues) {
+  async function handleSubmit(values: BiltyFormValues, transportType?: NormalizedTransportType) {
     try {
-      await mutation.mutateAsync(transformBiltyFormValuesToPayload(values));
+      await mutation.mutateAsync(transformBiltyFormValuesToPayload(values, transportType));
       pushToast({ title: "Bilty created", tone: "success" });
       router.push(APP_ROUTES.bilty);
     } catch (error) {
