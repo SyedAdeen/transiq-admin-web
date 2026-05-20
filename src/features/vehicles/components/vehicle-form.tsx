@@ -23,7 +23,6 @@ const VEHICLE_TYPE_OPTIONS = [
   { value: "Container", label: "Container" },
   { value: "Pickup", label: "Pickup" },
   { value: "Van", label: "Van" },
-  { value: "Mazda", label: "Mazda" },
   { value: "Tanker", label: "Tanker" },
 ] as const;
 
@@ -209,7 +208,6 @@ export function VehicleForm({
   const watchedRegistrationCardBack = useWatch({ control: form.control, name: "registrationCardBack" });
   const watchedTaxPaidLifetime = useWatch({ control: form.control, name: "taxPaidLifetime" }) ?? false;
   const makeOptions = getOptionsWithCurrent(vehicleBrandOptions, defaultValues?.make);
-  const makerNameOptions = getOptionsWithCurrent(vehicleBrandOptions, defaultValues?.makerName);
   const colorOptions = getOptionsWithCurrent(vehicleColorOptions, defaultValues?.color);
 
   function registerDigitsOnlyField(name: "seatingCapacity" | "horsePowerCc" | "manufacturingYear" | "fuelCapacity") {
@@ -271,21 +269,7 @@ export function VehicleForm({
             />
           </FormField>
           <FormField label="Maker name" htmlFor="makerName" error={form.formState.errors.makerName?.message}>
-            <Controller
-              control={form.control}
-              name="makerName"
-              render={({ field }) => (
-                <SearchableSelect
-                  id="makerName"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={makerNameOptions}
-                  placeholder="Select maker name"
-                  searchPlaceholder="Search maker"
-                  emptyMessage="No maker found."
-                />
-              )}
-            />
+            <Input id="makerName" maxLength={30} {...form.register("makerName")} />
           </FormField>
           <FormField label="Body type" htmlFor="bodyType" error={form.formState.errors.bodyType?.message}>
             <Input id="bodyType" {...form.register("bodyType")} />

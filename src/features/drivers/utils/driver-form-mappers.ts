@@ -43,7 +43,6 @@ export const approvedVehicleTypeOptions = [
   { value: "Container", label: "Container" },
   { value: "Pickup", label: "Pickup" },
   { value: "Van", label: "Van" },
-  { value: "Mazda", label: "Mazda" },
   { value: "Tanker", label: "Tanker" },
 ] as const;
 

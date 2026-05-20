@@ -36,7 +36,6 @@ export const vehicleBrandOptions = [
   { value: "JMC", label: "JMC" },
   { value: "KIA", label: "KIA" },
   { value: "MAN", label: "MAN" },
-  { value: "Mazda", label: "Mazda" },
   { value: "Mercedes-Benz", label: "Mercedes-Benz" },
   { value: "Mitsubishi", label: "Mitsubishi" },
   { value: "Nissan", label: "Nissan" },

@@ -17,4 +17,7 @@ export const queryKeys = {
     all: ["bilty"] as const,
     detail: (id: string) => ["bilty", id] as const,
   },
+  transportDetails: {
+    options: ["transport-details", "options"] as const,
+  },
 } as const;

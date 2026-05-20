@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useBiltyQuery, useUpdateBiltyStatusMutation } from "@/features/bilty/hooks";
+import type { Bilty } from "@/features/bilty/types";
 import {
   biltyStatusSchema,
   type BiltyStatusFormValues,
@@ -64,6 +65,8 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   if (!bilty) {
     return <ErrorState description="Bilty details are unavailable right now." />;
   }
+
+  const transportDetailItems = getTransportDetailSection(bilty);
 
   return (
     <div className="space-y-6">
@@ -142,11 +145,13 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             title="Transport Info"
             items={[
               { label: "Vehicle Number", value: bilty.vehicle?.vehicleNumber ?? "N/A" },
+              { label: "Vehicle Type", value: bilty.vehicle?.type ?? "N/A" },
               { label: "Driver Name", value: bilty.driver?.name ?? "N/A" },
               { label: "Driver Mobile", value: bilty.driver?.phoneNumber ?? "N/A" },
               { label: "Driver License", value: bilty.driver?.licenseNumber ?? "N/A" },
             ]}
           />
+          {transportDetailItems ? <DetailSection title="Transport Details" items={transportDetailItems} /> : null}
           <DetailSection
             title="Route"
             items={[
@@ -198,6 +203,104 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
         </div>
       </Card>
     </div>
+  );
+}
+
+function getTransportDetailSection(bilty: Bilty) {
+  if (bilty.containerDetail) {
+    return [
+      { label: "Container Type", value: bilty.containerDetail.containerType?.name ?? "N/A" },
+      { label: "Container Number", value: bilty.containerDetail.containerNumber ?? "N/A" },
+      { label: "ISO Code", value: bilty.containerDetail.isoCode ?? "N/A" },
+      { label: "Seal Number", value: bilty.containerDetail.sealNumber ?? "N/A" },
+      { label: "Tare Weight (kg)", value: formatNumber(bilty.containerDetail.tareWeight) },
+      { label: "Max Gross Weight (kg)", value: formatNumber(bilty.containerDetail.maxGrossWeight) },
+      { label: "Payload (kg)", value: formatNumber(bilty.containerDetail.payload) },
+      { label: "Cubic Capacity", value: formatNumber(bilty.containerDetail.cubicCapacity) },
+    ];
+  }
+
+  if (bilty.tankerDetail) {
+    return [
+      { label: "Tanker Type", value: bilty.tankerDetail.tankerType?.name ?? "N/A" },
+      { label: "Tank Capacity Liters", value: formatNumber(bilty.tankerDetail.tankCapacityLiters) },
+      { label: "Compartments Count", value: formatNumber(bilty.tankerDetail.compartmentsCount) },
+      { label: "Material Type", value: bilty.tankerDetail.materialType ?? "N/A" },
+      { label: "Seal Number", value: bilty.tankerDetail.sealNumber ?? "N/A" },
+      { label: "Calibration Certificate Number", value: bilty.tankerDetail.calibrationCertificateNumber ?? "N/A" },
+      { label: "Pressure Test Certificate Number", value: bilty.tankerDetail.pressureTestCertificateNumber ?? "N/A" },
+      { label: "Hazardous Goods Permit Number", value: bilty.tankerDetail.hazardousGoodsPermitNumber ?? "N/A" },
+      { label: "Calibration Expiry Date", value: formatDate(bilty.tankerDetail.calibrationExpiryDate) },
+      { label: "Pressure Test Expiry Date", value: formatDate(bilty.tankerDetail.pressureTestExpiryDate) },
+      { label: "Last Cleaning Date", value: formatDate(bilty.tankerDetail.lastCleaningDate) },
+      { label: "Hazardous Goods Permit Expiry", value: formatDate(bilty.tankerDetail.hazardousGoodsPermitExpiry) },
+      { label: "Compartment Details", value: formatJsonValue(bilty.tankerDetail.compartmentDetails) },
+    ];
+  }
+
+  if (bilty.trailerDetail) {
+    return [
+      { label: "Trailer Type", value: bilty.trailerDetail.trailerType?.name ?? "N/A" },
+      { label: "Trailer Registration Number", value: bilty.trailerDetail.trailerRegistrationNumber ?? "N/A" },
+      { label: "Trailer Chassis Number", value: bilty.trailerDetail.trailerChassisNumber ?? "N/A" },
+      { label: "Axle Configuration", value: bilty.trailerDetail.axleConfiguration ?? "N/A" },
+      { label: "Axle Count", value: formatNumber(bilty.trailerDetail.axleCount) },
+      { label: "Trailer Length", value: formatNumber(bilty.trailerDetail.trailerLength) },
+      { label: "Tare Weight", value: formatNumber(bilty.trailerDetail.tareWeight) },
+      { label: "Max Gross Weight", value: formatNumber(bilty.trailerDetail.maxGrossWeight) },
+      { label: "Payload Capacity", value: formatNumber(bilty.trailerDetail.payloadCapacity) },
+    ];
+  }
+
+  if (bilty.truckDetail) {
+    return [
+      { label: "Truck Body Type", value: bilty.truckDetail.truckBodyType?.name ?? "N/A" },
+      { label: "Axle Configuration", value: bilty.truckDetail.axleConfiguration ?? "N/A" },
+      { label: "Permit Number", value: bilty.truckDetail.permitNumber ?? "N/A" },
+      { label: "Load Capacity (kg)", value: formatNumber(bilty.truckDetail.loadCapacity) },
+      { label: "Body Length (ft)", value: formatNumber(bilty.truckDetail.bodyLength) },
+      { label: "Body Width (ft)", value: formatNumber(bilty.truckDetail.bodyWidth) },
+      { label: "Body Height (ft)", value: formatNumber(bilty.truckDetail.bodyHeight) },
+      { label: "Is Covered", value: bilty.truckDetail.isCovered ? "Yes" : "No" },
+      { label: "Permit Expiry Date", value: formatDate(bilty.truckDetail.permitExpiryDate) },
+    ];
+  }
+
+  if (bilty.pickupVanDetail) {
+    return [
+      { label: "Pickup Van Type", value: bilty.pickupVanDetail.pickupVanType?.name ?? "N/A" },
+      { label: "Load Capacity (kg)", value: formatNumber(bilty.pickupVanDetail.loadCapacity) },
+      { label: "Cargo Length (ft)", value: formatNumber(bilty.pickupVanDetail.cargoLength) },
+      { label: "Cargo Width (ft)", value: formatNumber(bilty.pickupVanDetail.cargoWidth) },
+      { label: "Cargo Height (ft)", value: formatNumber(bilty.pickupVanDetail.cargoHeight) },
+      { label: "Is Covered", value: bilty.pickupVanDetail.isCovered ? "Yes" : "No" },
+    ];
+  }
+
+  return undefined;
+}
+
+function formatNumber(value?: number | string | null) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value.toString();
+  }
+
+  if (typeof value === "string" && value.trim()) {
+    return value;
+  }
+
+  return "N/A";
+}
+
+function formatJsonValue(value: unknown) {
+  if (!value) {
+    return "N/A";
+  }
+
+  return (
+    <pre className="whitespace-pre-wrap break-words text-sm font-medium text-slate-900">
+      {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
+    </pre>
   );
 }
 

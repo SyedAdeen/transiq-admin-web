@@ -1,8 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useEffect, useRef } from "react";
+import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
 import { FormField } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useDriversQuery } from "@/features/drivers/hooks";
 import { useVehiclesQuery } from "@/features/vehicles/hooks";
+import { useTransportDetailsOptionsQuery } from "@/features/bilty/hooks";
 import { biltySchema, type BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
 import {
   biltyCurrencyOptions,
@@ -18,6 +19,10 @@ import {
   getBiltyCompanyName,
   getBiltyFormDefaults,
   keepDigitsOnly,
+  keepNumericInput,
+  normalizeTransportType,
+  transportDetailFieldNames,
+  type NormalizedTransportType,
 } from "@/features/bilty/utils/bilty-form";
 import { cn } from "@/lib/utils/cn";
 import { formatPakPhoneNumber } from "@/lib/utils/format";
@@ -29,12 +34,14 @@ export function BiltyForm({
   submitLabel = "Create bilty",
 }: {
   defaultValues?: Partial<BiltyFormValues>;
-  onSubmit: (values: BiltyFormValues) => Promise<void>;
+  onSubmit: (values: BiltyFormValues, transportType?: NormalizedTransportType) => Promise<void>;
   loading?: boolean;
   submitLabel?: string;
 }) {
   const driversQuery = useDriversQuery();
   const vehiclesQuery = useVehiclesQuery();
+  const transportOptionsQuery = useTransportDetailsOptionsQuery();
+  const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
   const form = useForm<BiltyFormValues>({
     resolver: zodResolver(biltySchema),
     defaultValues: getBiltyFormDefaults(defaultValues),
@@ -44,11 +51,28 @@ export function BiltyForm({
   const watchedFactor = useWatch({ control: form.control, name: "factor" });
   const selectedDriver = (driversQuery.data ?? []).find((driver) => driver.id === watchedDriverId);
   const selectedVehicle = (vehiclesQuery.data ?? []).find((vehicle) => vehicle.id === watchedVehicleId);
+  const selectedTransportType = normalizeTransportType(selectedVehicle?.type);
   const companyName = getBiltyCompanyName();
+  const transportOptions = transportOptionsQuery.data;
 
   useEffect(() => {
     form.reset(getBiltyFormDefaults(defaultValues));
   }, [defaultValues, form]);
+
+  useEffect(() => {
+    const previousTransportType = previousTransportTypeRef.current;
+
+    if (previousTransportType && previousTransportType !== selectedTransportType) {
+      transportDetailFieldNames.forEach((field) => {
+        form.setValue(field, field === "truckIsCovered" || field === "pickupVanIsCovered" ? false : "", {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      });
+    }
+
+    previousTransportTypeRef.current = selectedTransportType;
+  }, [form, selectedTransportType]);
 
   function setNumericValue(field: keyof Pick<
     BiltyFormValues,
@@ -60,8 +84,38 @@ export function BiltyForm({
     });
   }
 
+  function setTransportNumericValue(field: keyof Pick<
+    BiltyFormValues,
+    | "containerTareWeight"
+    | "containerMaxGrossWeight"
+    | "containerPayload"
+    | "containerCubicCapacity"
+    | "tankCapacityLiters"
+    | "compartmentsCount"
+    | "axleCount"
+    | "trailerLength"
+    | "trailerTareWeight"
+    | "trailerMaxGrossWeight"
+    | "payloadCapacity"
+    | "loadCapacity"
+    | "bodyLength"
+    | "bodyWidth"
+    | "bodyHeight"
+    | "pickupVanLoadCapacity"
+    | "cargoLength"
+    | "cargoWidth"
+    | "cargoHeight"
+  >, value: string) {
+    form.setValue(field, keepNumericInput(value), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  }
+
+  const submitForm = form.handleSubmit((values) => onSubmit(values, selectedTransportType));
+
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+    <form className="space-y-4" onSubmit={submitForm}>
       <div className="space-y-4">
         <div>
           <h2 className="text-base font-semibold text-slate-950">Header</h2>
@@ -107,6 +161,9 @@ export function BiltyForm({
           <FormField label="Vehicle Number" htmlFor="vehicleNumberMirror">
             <Input id="vehicleNumberMirror" value={selectedVehicle?.vehicleNumber ?? ""} disabled readOnly />
           </FormField>
+          <FormField label="Vehicle Type" htmlFor="vehicleTypeMirror">
+            <Input id="vehicleTypeMirror" value={selectedVehicle?.type ?? ""} disabled readOnly />
+          </FormField>
           <FormField label="Driver Name" htmlFor="driverNameMirror">
             <Input id="driverNameMirror" value={selectedDriver?.name ?? ""} disabled readOnly />
           </FormField>
@@ -118,6 +175,266 @@ export function BiltyForm({
           </FormField>
         </div>
       </div>
+
+      {selectedTransportType ? (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-950">Transport Details</h2>
+          </div>
+          {transportOptionsQuery.isError ? (
+            <p className="text-sm text-amber-700">Unable to load transport detail options.</p>
+          ) : null}
+          {selectedTransportType === "container" ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <FormField label="Container Type" htmlFor="containerTypeId" error={form.formState.errors.containerTypeId?.message}>
+                <Select id="containerTypeId" {...form.register("containerTypeId")} disabled={transportOptionsQuery.isLoading}>
+                  <option value="">Select container type</option>
+                  {(transportOptions?.containerTypes ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="Container Number" htmlFor="containerNumber" error={form.formState.errors.containerNumber?.message}>
+                <Input id="containerNumber" maxLength={11} placeholder="MSKU1234567" {...form.register("containerNumber")} />
+              </FormField>
+              <FormField label="ISO Code" htmlFor="isoCode" error={form.formState.errors.isoCode?.message}>
+                <Input id="isoCode" maxLength={4} placeholder="22G1" {...form.register("isoCode")} />
+              </FormField>
+              <FormField label="Seal Number" htmlFor="containerSealNumber" error={form.formState.errors.containerSealNumber?.message}>
+                <Input id="containerSealNumber" {...form.register("containerSealNumber")} />
+              </FormField>
+              <TransportNumberField
+                id="containerTareWeight"
+                label="Tare Weight (kg)"
+                error={form.formState.errors.containerTareWeight?.message}
+                register={form.register("containerTareWeight", {
+                  onChange: (event) => setTransportNumericValue("containerTareWeight", event.target.value),
+                })}
+              />
+              <TransportNumberField
+                id="containerMaxGrossWeight"
+                label="Max Gross Weight (kg)"
+                error={form.formState.errors.containerMaxGrossWeight?.message}
+                register={form.register("containerMaxGrossWeight", {
+                  onChange: (event) => setTransportNumericValue("containerMaxGrossWeight", event.target.value),
+                })}
+              />
+              <TransportNumberField
+                id="containerPayload"
+                label="Payload (kg)"
+                error={form.formState.errors.containerPayload?.message}
+                register={form.register("containerPayload", {
+                  onChange: (event) => setTransportNumericValue("containerPayload", event.target.value),
+                })}
+              />
+              <TransportNumberField
+                id="containerCubicCapacity"
+                label="Cubic Capacity"
+                error={form.formState.errors.containerCubicCapacity?.message}
+                register={form.register("containerCubicCapacity", {
+                  onChange: (event) => setTransportNumericValue("containerCubicCapacity", event.target.value),
+                })}
+              />
+            </div>
+          ) : null}
+          {selectedTransportType === "tanker" ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <FormField label="Tanker Type" htmlFor="tankerTypeId" error={form.formState.errors.tankerTypeId?.message}>
+                <Select id="tankerTypeId" {...form.register("tankerTypeId")} disabled={transportOptionsQuery.isLoading}>
+                  <option value="">Select tanker type</option>
+                  {(transportOptions?.tankerTypes ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <TransportNumberField
+                id="tankCapacityLiters"
+                label="Tank Capacity Liters"
+                error={form.formState.errors.tankCapacityLiters?.message}
+                register={form.register("tankCapacityLiters", {
+                  onChange: (event) => setTransportNumericValue("tankCapacityLiters", event.target.value),
+                })}
+              />
+              <TransportNumberField
+                id="compartmentsCount"
+                label="Compartments Count"
+                error={form.formState.errors.compartmentsCount?.message}
+                register={form.register("compartmentsCount", {
+                  onChange: (event) => setTransportNumericValue("compartmentsCount", event.target.value),
+                })}
+              />
+              <FormField label="Material Type" htmlFor="materialType" error={form.formState.errors.materialType?.message}>
+                <Input id="materialType" {...form.register("materialType")} />
+              </FormField>
+              <FormField label="Seal Number" htmlFor="tankerSealNumber" error={form.formState.errors.tankerSealNumber?.message}>
+                <Input id="tankerSealNumber" {...form.register("tankerSealNumber")} />
+              </FormField>
+              <FormField
+                label="Calibration Certificate Number"
+                htmlFor="calibrationCertificateNumber"
+                error={form.formState.errors.calibrationCertificateNumber?.message}
+              >
+                <Input id="calibrationCertificateNumber" {...form.register("calibrationCertificateNumber")} />
+              </FormField>
+              <FormField
+                label="Pressure Test Certificate Number"
+                htmlFor="pressureTestCertificateNumber"
+                error={form.formState.errors.pressureTestCertificateNumber?.message}
+              >
+                <Input id="pressureTestCertificateNumber" {...form.register("pressureTestCertificateNumber")} />
+              </FormField>
+              <FormField
+                label="Hazardous Goods Permit Number"
+                htmlFor="hazardousGoodsPermitNumber"
+                error={form.formState.errors.hazardousGoodsPermitNumber?.message}
+              >
+                <Input id="hazardousGoodsPermitNumber" {...form.register("hazardousGoodsPermitNumber")} />
+              </FormField>
+              <FormField
+                label="Calibration Expiry Date"
+                htmlFor="calibrationExpiryDate"
+                error={form.formState.errors.calibrationExpiryDate?.message}
+              >
+                <Input id="calibrationExpiryDate" type="date" {...form.register("calibrationExpiryDate")} />
+              </FormField>
+              <FormField
+                label="Pressure Test Expiry Date"
+                htmlFor="pressureTestExpiryDate"
+                error={form.formState.errors.pressureTestExpiryDate?.message}
+              >
+                <Input id="pressureTestExpiryDate" type="date" {...form.register("pressureTestExpiryDate")} />
+              </FormField>
+              <FormField label="Last Cleaning Date" htmlFor="lastCleaningDate" error={form.formState.errors.lastCleaningDate?.message}>
+                <Input id="lastCleaningDate" type="date" {...form.register("lastCleaningDate")} />
+              </FormField>
+              <FormField
+                label="Hazardous Goods Permit Expiry"
+                htmlFor="hazardousGoodsPermitExpiry"
+                error={form.formState.errors.hazardousGoodsPermitExpiry?.message}
+              >
+                <Input id="hazardousGoodsPermitExpiry" type="date" {...form.register("hazardousGoodsPermitExpiry")} />
+              </FormField>
+              <FormField
+                label="Compartment Details"
+                htmlFor="compartmentDetails"
+                error={form.formState.errors.compartmentDetails?.message}
+                hint='Use JSON, for example [{"name":"A","capacity":5000}]'
+              >
+                <textarea
+                  id="compartmentDetails"
+                  rows={4}
+                  className={cn(
+                    "w-full rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
+                    "resize-y",
+                  )}
+                  {...form.register("compartmentDetails")}
+                />
+              </FormField>
+            </div>
+          ) : null}
+          {selectedTransportType === "trailer" ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <FormField label="Trailer Type" htmlFor="trailerTypeId" error={form.formState.errors.trailerTypeId?.message}>
+                <Select id="trailerTypeId" {...form.register("trailerTypeId")} disabled={transportOptionsQuery.isLoading}>
+                  <option value="">Select trailer type</option>
+                  {(transportOptions?.trailerTypes ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField
+                label="Trailer Registration Number"
+                htmlFor="trailerRegistrationNumber"
+                error={form.formState.errors.trailerRegistrationNumber?.message}
+              >
+                <Input id="trailerRegistrationNumber" {...form.register("trailerRegistrationNumber")} />
+              </FormField>
+              <FormField
+                label="Trailer Chassis Number"
+                htmlFor="trailerChassisNumber"
+                error={form.formState.errors.trailerChassisNumber?.message}
+              >
+                <Input id="trailerChassisNumber" {...form.register("trailerChassisNumber")} />
+              </FormField>
+              <FormField
+                label="Axle Configuration"
+                htmlFor="trailerAxleConfiguration"
+                error={form.formState.errors.trailerAxleConfiguration?.message}
+              >
+                <Input id="trailerAxleConfiguration" {...form.register("trailerAxleConfiguration")} />
+              </FormField>
+              <TransportNumberField id="axleCount" label="Axle Count" error={form.formState.errors.axleCount?.message} register={form.register("axleCount", { onChange: (event) => setTransportNumericValue("axleCount", event.target.value) })} />
+              <TransportNumberField id="trailerLength" label="Trailer Length" error={form.formState.errors.trailerLength?.message} register={form.register("trailerLength", { onChange: (event) => setTransportNumericValue("trailerLength", event.target.value) })} />
+              <TransportNumberField id="trailerTareWeight" label="Tare Weight" error={form.formState.errors.trailerTareWeight?.message} register={form.register("trailerTareWeight", { onChange: (event) => setTransportNumericValue("trailerTareWeight", event.target.value) })} />
+              <TransportNumberField id="trailerMaxGrossWeight" label="Max Gross Weight" error={form.formState.errors.trailerMaxGrossWeight?.message} register={form.register("trailerMaxGrossWeight", { onChange: (event) => setTransportNumericValue("trailerMaxGrossWeight", event.target.value) })} />
+              <TransportNumberField id="payloadCapacity" label="Payload Capacity" error={form.formState.errors.payloadCapacity?.message} register={form.register("payloadCapacity", { onChange: (event) => setTransportNumericValue("payloadCapacity", event.target.value) })} />
+            </div>
+          ) : null}
+          {selectedTransportType === "truck" ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <FormField label="Truck Body Type" htmlFor="truckBodyTypeId" error={form.formState.errors.truckBodyTypeId?.message}>
+                <Select id="truckBodyTypeId" {...form.register("truckBodyTypeId")} disabled={transportOptionsQuery.isLoading}>
+                  <option value="">Select truck body type</option>
+                  {(transportOptions?.truckBodyTypes ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="Axle Configuration" htmlFor="truckAxleConfiguration" error={form.formState.errors.truckAxleConfiguration?.message}>
+                <Input id="truckAxleConfiguration" {...form.register("truckAxleConfiguration")} />
+              </FormField>
+              <FormField label="Permit Number" htmlFor="permitNumber" error={form.formState.errors.permitNumber?.message}>
+                <Input id="permitNumber" {...form.register("permitNumber")} />
+              </FormField>
+              <TransportNumberField id="loadCapacity" label="Load Capacity (kg)" error={form.formState.errors.loadCapacity?.message} register={form.register("loadCapacity", { onChange: (event) => setTransportNumericValue("loadCapacity", event.target.value) })} />
+              <TransportNumberField id="bodyLength" label="Body Length (ft)" error={form.formState.errors.bodyLength?.message} register={form.register("bodyLength", { onChange: (event) => setTransportNumericValue("bodyLength", event.target.value) })} />
+              <TransportNumberField id="bodyWidth" label="Body Width (ft)" error={form.formState.errors.bodyWidth?.message} register={form.register("bodyWidth", { onChange: (event) => setTransportNumericValue("bodyWidth", event.target.value) })} />
+              <TransportNumberField id="bodyHeight" label="Body Height (ft)" error={form.formState.errors.bodyHeight?.message} register={form.register("bodyHeight", { onChange: (event) => setTransportNumericValue("bodyHeight", event.target.value) })} />
+              <FormField label="Is Covered" htmlFor="truckIsCovered">
+                <div className="flex min-h-[42px] items-center gap-3 rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-700">
+                  <input id="truckIsCovered" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("truckIsCovered")} />
+                  <span>Covered body</span>
+                </div>
+              </FormField>
+              <FormField label="Permit Expiry Date" htmlFor="permitExpiryDate" error={form.formState.errors.permitExpiryDate?.message}>
+                <Input id="permitExpiryDate" type="date" {...form.register("permitExpiryDate")} />
+              </FormField>
+            </div>
+          ) : null}
+          {selectedTransportType === "pickup-van" ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <FormField label="Pickup Van Type" htmlFor="pickupVanTypeId" error={form.formState.errors.pickupVanTypeId?.message}>
+                <Select id="pickupVanTypeId" {...form.register("pickupVanTypeId")} disabled={transportOptionsQuery.isLoading}>
+                  <option value="">Select pickup van type</option>
+                  {(transportOptions?.pickupVanTypes ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <TransportNumberField id="pickupVanLoadCapacity" label="Load Capacity" error={form.formState.errors.pickupVanLoadCapacity?.message} register={form.register("pickupVanLoadCapacity", { onChange: (event) => setTransportNumericValue("pickupVanLoadCapacity", event.target.value) })} />
+              <TransportNumberField id="cargoLength" label="Cargo Length" error={form.formState.errors.cargoLength?.message} register={form.register("cargoLength", { onChange: (event) => setTransportNumericValue("cargoLength", event.target.value) })} />
+              <TransportNumberField id="cargoWidth" label="Cargo Width" error={form.formState.errors.cargoWidth?.message} register={form.register("cargoWidth", { onChange: (event) => setTransportNumericValue("cargoWidth", event.target.value) })} />
+              <TransportNumberField id="cargoHeight" label="Cargo Height" error={form.formState.errors.cargoHeight?.message} register={form.register("cargoHeight", { onChange: (event) => setTransportNumericValue("cargoHeight", event.target.value) })} />
+              <FormField label="Is Covered" htmlFor="pickupVanIsCovered">
+                <div className="flex min-h-[42px] items-center gap-3 rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-700">
+                  <input id="pickupVanIsCovered" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("pickupVanIsCovered")} />
+                  <span>Covered cargo area</span>
+                </div>
+              </FormField>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="space-y-4">
         <div>
@@ -353,5 +670,23 @@ export function BiltyForm({
 
       <SubmitButton loading={loading}>{submitLabel}</SubmitButton>
     </form>
+  );
+}
+
+function TransportNumberField({
+  id,
+  label,
+  error,
+  register,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  register: UseFormRegisterReturn;
+}) {
+  return (
+    <FormField label={label} htmlFor={id} error={error}>
+      <Input id={id} inputMode="decimal" pattern="[0-9.]*" {...register} />
+    </FormField>
   );
 }

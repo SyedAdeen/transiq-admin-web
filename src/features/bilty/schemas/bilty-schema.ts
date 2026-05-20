@@ -24,8 +24,12 @@ function optionalPositiveNumber() {
   return z
     .string()
     .trim()
-    .refine((value) => !value || /^\d+$/.test(value), "Only numbers are allowed.")
+    .refine((value) => !value || /^\d+(?:\.\d+)?$/.test(value), "Only numbers are allowed.")
     .refine((value) => !value || (!Number.isNaN(Number(value)) && Number(value) > 0), "Value must be a positive number.");
+}
+
+function optionalDateInput(message: string) {
+  return z.string().trim().refine((value) => !value || isValidDateInput(value), message);
 }
 
 export const biltySchema = z.object({
@@ -56,6 +60,54 @@ export const biltySchema = z.object({
   issuedBy: z.string().trim().min(1, "Issued by is required."),
   departureDateTime: z.string().trim().refine(isValidDateTimeInput, "Departure date & time is required."),
   arrivalDateTime: z.string().trim().refine(isValidDateTimeInput, "Arrival date & time is required."),
+  containerTypeId: z.string().trim(),
+  containerNumber: z
+    .string()
+    .trim()
+    .refine((value) => !value || value.length === 11, "Container number must be exactly 11 characters."),
+  isoCode: z.string().trim().refine((value) => !value || value.length === 4, "ISO code must be exactly 4 characters."),
+  containerSealNumber: z.string().trim(),
+  containerTareWeight: optionalPositiveNumber(),
+  containerMaxGrossWeight: optionalPositiveNumber(),
+  containerPayload: optionalPositiveNumber(),
+  containerCubicCapacity: optionalPositiveNumber(),
+  tankerTypeId: z.string().trim(),
+  tankCapacityLiters: optionalPositiveNumber(),
+  compartmentsCount: optionalPositiveNumber(),
+  compartmentDetails: z.string().trim(),
+  materialType: z.string().trim(),
+  tankerSealNumber: z.string().trim(),
+  calibrationCertificateNumber: z.string().trim(),
+  pressureTestCertificateNumber: z.string().trim(),
+  hazardousGoodsPermitNumber: z.string().trim(),
+  calibrationExpiryDate: optionalDateInput("Calibration expiry date must be valid."),
+  pressureTestExpiryDate: optionalDateInput("Pressure test expiry date must be valid."),
+  lastCleaningDate: optionalDateInput("Last cleaning date must be valid."),
+  hazardousGoodsPermitExpiry: optionalDateInput("Hazardous goods permit expiry must be valid."),
+  trailerTypeId: z.string().trim(),
+  trailerRegistrationNumber: z.string().trim(),
+  trailerChassisNumber: z.string().trim(),
+  trailerAxleConfiguration: z.string().trim(),
+  axleCount: optionalPositiveNumber(),
+  trailerLength: optionalPositiveNumber(),
+  trailerTareWeight: optionalPositiveNumber(),
+  trailerMaxGrossWeight: optionalPositiveNumber(),
+  payloadCapacity: optionalPositiveNumber(),
+  truckBodyTypeId: z.string().trim(),
+  truckAxleConfiguration: z.string().trim(),
+  permitNumber: z.string().trim(),
+  loadCapacity: optionalPositiveNumber(),
+  bodyLength: optionalPositiveNumber(),
+  bodyWidth: optionalPositiveNumber(),
+  bodyHeight: optionalPositiveNumber(),
+  truckIsCovered: z.boolean(),
+  permitExpiryDate: optionalDateInput("Permit expiry date must be valid."),
+  pickupVanTypeId: z.string().trim(),
+  pickupVanLoadCapacity: optionalPositiveNumber(),
+  cargoLength: optionalPositiveNumber(),
+  cargoWidth: optionalPositiveNumber(),
+  cargoHeight: optionalPositiveNumber(),
+  pickupVanIsCovered: z.boolean(),
 }).superRefine((values, context) => {
   if (
     isValidDateTimeInput(values.issueDateTime) &&
@@ -79,6 +131,18 @@ export const biltySchema = z.object({
       path: ["arrivalDateTime"],
       message: "Arrival date & time must be later than departure date & time.",
     });
+  }
+
+  if (values.compartmentDetails) {
+    try {
+      JSON.parse(values.compartmentDetails);
+    } catch {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["compartmentDetails"],
+        message: "Compartment details must be valid JSON.",
+      });
+    }
   }
 });
 
