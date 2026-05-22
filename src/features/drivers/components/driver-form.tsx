@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, type DefaultValues } from "react-hook-form";
 
+import { DateInput } from "@/components/forms/date-input";
 import { FormField } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,35 @@ import {
 } from "@/features/drivers/utils/driver-form-mappers";
 import { cn } from "@/lib/utils/cn";
 import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
+
+const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
+const imageGridClassName = "grid gap-4 md:grid-cols-2";
+const heightFeetOptions = Array.from({ length: 10 }, (_, index) => String(index + 1));
+const heightInchOptions = Array.from({ length: 12 }, (_, index) => String(index));
+
+function parseHeightValue(value?: string) {
+  if (!value) {
+    return {
+      feet: "",
+      inches: "",
+    };
+  }
+
+  const [feet = "", inches = ""] = (value ?? "").split(".");
+
+  return {
+    feet: heightFeetOptions.includes(feet) ? feet : "",
+    inches: heightInchOptions.includes(String(Number(inches || "0"))) ? String(Number(inches || "0")) : "",
+  };
+}
+
+function formatHeightValue(feet: string, inches: string) {
+  if (!feet) {
+    return "";
+  }
+
+  return `${feet}.${inches || "0"}`;
+}
 
 function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -38,45 +68,25 @@ function readFileAsDataUrl(file: File) {
   });
 }
 
-function getImageFieldFileName(value?: string) {
-  if (!value) {
-    return "No file selected";
-  }
-
-  if (value.startsWith("data:")) {
-    return "Selected image";
-  }
-
-  try {
-    const url = new URL(value);
-    const segment = url.pathname.split("/").filter(Boolean).pop();
-    return segment || "Existing image";
-  } catch {
-    return "Existing image";
-  }
-}
-
 function ImageUploadField({
   id,
   label,
   value,
   error,
   onChange,
+  showAvatarPlaceholder,
 }: {
   id: keyof DriverFormValues;
   label: string;
   value?: string;
   error?: string;
   onChange: (value: string) => void;
+  showAvatarPlaceholder?: boolean;
 }) {
   const [isReading, setIsReading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const [fileName, setFileName] = useState(getImageFieldFileName(value));
-
-  useEffect(() => {
-    setFileName(getImageFieldFileName(value));
-  }, [value]);
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -87,7 +97,6 @@ function ImageUploadField({
 
     setIsReading(true);
     setUploadError(null);
-    setFileName(file.name);
 
     try {
       const dataUrl = await readFileAsDataUrl(file);
@@ -100,50 +109,92 @@ function ImageUploadField({
     }
   }
 
-  const helperText = value
-    ? value.startsWith("data:image/")
-      ? "Selected image is ready to submit."
-      : "Existing uploaded image is shown below."
-    : undefined;
+  const fieldError = error && !value ? "No file chosen" : error;
 
   return (
-    <FormField label={label} htmlFor={String(id)} error={error ?? uploadError ?? undefined} hint={helperText}>
-      <div className="space-y-3">
-        <input
-          ref={inputRef}
-          id={String(id)}
-          type="file"
-          accept="image/*"
-          onChange={handleFileChange}
-          disabled={isReading}
-          className="sr-only"
-        />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full sm:w-auto"
-            onClick={() => inputRef.current?.click()}
+    <>
+      <FormField label={label} htmlFor={String(id)} error={fieldError ?? uploadError ?? undefined} required>
+        <div className={cn(showAvatarPlaceholder ? "flex items-start gap-3.5" : "space-y-3")}>
+          <input
+            ref={inputRef}
+            id={String(id)}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
             disabled={isReading}
-          >
-            {isReading ? "Reading image..." : "Choose image"}
-          </Button>
-          <div className="min-w-0 rounded-2xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-600">
-            <span className="block truncate">{fileName}</span>
+            className="sr-only"
+          />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Button
+              type="button"
+              variant="secondary"
+              className={cn("h-9 px-3 py-0", showAvatarPlaceholder ? "shrink-0" : "w-full sm:w-auto")}
+              onClick={() => inputRef.current?.click()}
+              disabled={isReading}
+            >
+              {isReading ? "Reading image..." : "Choose image"}
+            </Button>
+          </div>
+          {value ? (
+            <span
+              role="button"
+              tabIndex={0}
+              className={cn("block w-fit cursor-zoom-in", showAvatarPlaceholder && "-mt-7 shrink-0")}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setIsPreviewOpen(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setIsPreviewOpen(true);
+                }
+              }}
+            >
+              <Image
+                src={value}
+                alt={label}
+                width={showAvatarPlaceholder ? 80 : 192}
+                height={showAvatarPlaceholder ? 80 : 128}
+                unoptimized
+                className={cn(
+                  "border border-[var(--color-border)] bg-white",
+                  showAvatarPlaceholder
+                    ? "h-20 w-20 rounded-full object-cover"
+                    : "h-32 w-48 rounded-2xl object-contain p-2",
+                )}
+              />
+            </span>
+          ) : showAvatarPlaceholder ? (
+            <div className="relative -mt-7 h-20 w-20 shrink-0 overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-surface-muted)]">
+              <div className="absolute left-1/2 top-4 h-7 w-7 -translate-x-1/2 rounded-full bg-slate-300" />
+              <div className="absolute left-1/2 top-12 h-10 w-14 -translate-x-1/2 rounded-t-full bg-slate-300" />
+            </div>
+          ) : null}
+        </div>
+      </FormField>
+      {value && isPreviewOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={label}
+          onClick={() => setIsPreviewOpen(false)}
+        >
+          <div className="max-h-full max-w-5xl rounded-2xl bg-white p-3" onClick={(event) => event.stopPropagation()}>
+            <Image
+              src={value}
+              alt={label}
+              width={960}
+              height={720}
+              unoptimized
+              className="max-h-[80vh] w-auto max-w-full object-contain"
+            />
           </div>
         </div>
-        {value ? (
-          <Image
-            src={value}
-            alt={label}
-            width={96}
-            height={96}
-            unoptimized
-            className="h-24 w-24 rounded-2xl border border-[var(--color-border)] object-cover"
-          />
-        ) : null}
-      </div>
-    </FormField>
+      ) : null}
+    </>
   );
 }
 
@@ -181,6 +232,7 @@ function ApprovedVehicleTypesField({
       htmlFor="approvedVehicleTypes-trigger"
       error={error}
       hint="Select one or more vehicle types from the dropdown."
+      required
     >
       <div ref={containerRef} className="relative">
         <Button
@@ -222,6 +274,118 @@ function ApprovedVehicleTypesField({
         ) : null}
       </div>
     </FormField>
+  );
+}
+
+function HeightField({
+  value,
+  error,
+  onChange,
+}: {
+  value?: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  const { feet, inches } = parseHeightValue(value);
+
+  function handleFeetChange(nextFeet: string) {
+    onChange(formatHeightValue(nextFeet, inches));
+  }
+
+  function handleInchesChange(nextInches: string) {
+    onChange(formatHeightValue(feet, nextInches));
+  }
+
+  return (
+    <FormField label="Height" htmlFor="heightFeet" error={error} required>
+      <div className="grid grid-cols-2 gap-3">
+        <HeightSelect
+          id="heightFeet"
+          placeholder="Ft"
+          value={feet}
+          options={heightFeetOptions.map((option) => ({ value: option, label: `${option} ft` }))}
+          onChange={handleFeetChange}
+        />
+        <HeightSelect
+          id="heightInches"
+          placeholder="Inches"
+          value={inches}
+          options={heightInchOptions.map((option) => ({ value: option, label: `${option} in` }))}
+          onChange={handleInchesChange}
+          disabled={!feet}
+        />
+      </div>
+    </FormField>
+  );
+}
+
+function HeightSelect({
+  id,
+  value,
+  placeholder,
+  options,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  placeholder: string;
+  options: Array<{ value: string; label: string }>;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const selectedLabel = options.find((option) => option.value === value)?.label;
+
+  useEffect(() => {
+    function handlePointerDown(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        id={id}
+        type="button"
+        className={cn(
+          "flex w-full items-center justify-between rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-left text-sm text-slate-950 outline-none transition focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
+          !selectedLabel && "text-slate-400",
+          disabled && "cursor-not-allowed opacity-60",
+        )}
+        disabled={disabled}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{selectedLabel || placeholder}</span>
+        <span className="text-xs text-slate-500">▾</span>
+      </button>
+      {open ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+0.25rem)] z-30 max-h-60 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-white p-1 shadow-xl">
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={cn(
+                "block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-[var(--color-surface-muted)]",
+                option.value === value && "bg-[var(--color-surface-muted)] text-slate-950",
+              )}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -281,6 +445,7 @@ export function DriverForm({
   const watchedLatestPicture = useWatch({ control: form.control, name: "latestPicture" }) ?? "";
   const watchedLicenseFrontImage = useWatch({ control: form.control, name: "licenseFrontImage" }) ?? "";
   const watchedLicenseBackImage = useWatch({ control: form.control, name: "licenseBackImage" }) ?? "";
+  const watchedHeight = useWatch({ control: form.control, name: "height" }) ?? "";
   const watchedApprovedVehicleTypes = useWatch({ control: form.control, name: "approvedVehicleTypes" }) ?? [];
 
   function handleVehicleTypeToggle(value: string) {
@@ -300,18 +465,32 @@ export function DriverForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Personal Details</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Name" htmlFor="name" error={form.formState.errors.name?.message}>
+        <div className={formGridClassName}>
+          <FormField label="Name" htmlFor="name" error={form.formState.errors.name?.message} required>
             <Input id="name" {...form.register("name")} />
           </FormField>
-          <FormField label="Father name" htmlFor="fatherName" error={form.formState.errors.fatherName?.message}>
+          <FormField label="Father name" htmlFor="fatherName" error={form.formState.errors.fatherName?.message} required>
             <Input id="fatherName" {...form.register("fatherName")} />
           </FormField>
+          <ImageUploadField
+            id="latestPicture"
+            label="Latest Picture"
+            value={watchedLatestPicture}
+            error={form.formState.errors.latestPicture?.message}
+            showAvatarPlaceholder
+            onChange={(value) =>
+              form.setValue("latestPicture", value, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+          />
           <FormField
             label="CNIC"
             htmlFor="cnic"
             error={form.formState.errors.cnic?.message}
             hint="Use 12345-1234567-1 format"
+            required
           >
             <Input
               id="cnic"
@@ -333,6 +512,7 @@ export function DriverForm({
             htmlFor="phoneNumber"
             error={form.formState.errors.phoneNumber?.message}
             hint="Must start with 03 and contain 11 digits"
+            required
           >
             <Input
               id="phoneNumber"
@@ -349,43 +529,33 @@ export function DriverForm({
               })}
             />
           </FormField>
-          <ImageUploadField
-            id="idCardFrontImage"
-            label="ID Card Front Image"
-            value={watchedIdCardFrontImage}
-            error={form.formState.errors.idCardFrontImage?.message}
-            onChange={(value) =>
-              form.setValue("idCardFrontImage", value, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            }
-          />
-          <ImageUploadField
-            id="idCardBackImage"
-            label="ID Card Back Image"
-            value={watchedIdCardBackImage}
-            error={form.formState.errors.idCardBackImage?.message}
-            onChange={(value) =>
-              form.setValue("idCardBackImage", value, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            }
-          />
-          <ImageUploadField
-            id="latestPicture"
-            label="Latest Picture"
-            value={watchedLatestPicture}
-            error={form.formState.errors.latestPicture?.message}
-            onChange={(value) =>
-              form.setValue("latestPicture", value, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            }
-          />
-          <FormField label="Gender" htmlFor="gender" error={form.formState.errors.gender?.message}>
+          <div className={cn("md:col-span-2 lg:col-span-3", imageGridClassName)}>
+            <ImageUploadField
+              id="idCardFrontImage"
+              label="ID Card Front Image"
+              value={watchedIdCardFrontImage}
+              error={form.formState.errors.idCardFrontImage?.message}
+              onChange={(value) =>
+                form.setValue("idCardFrontImage", value, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
+            <ImageUploadField
+              id="idCardBackImage"
+              label="ID Card Back Image"
+              value={watchedIdCardBackImage}
+              error={form.formState.errors.idCardBackImage?.message}
+              onChange={(value) =>
+                form.setValue("idCardBackImage", value, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
+          </div>
+          <FormField label="Gender" htmlFor="gender" error={form.formState.errors.gender?.message} required>
             <Select id="gender" {...form.register("gender")}>
               <option value="">Select gender</option>
               {genderOptions.map((option) => (
@@ -405,19 +575,20 @@ export function DriverForm({
               ))}
             </Select>
           </FormField> */}
-          <FormField label="Date of birth" htmlFor="dateOfBirth" error={form.formState.errors.dateOfBirth?.message}>
-            <Input id="dateOfBirth" type="date" {...form.register("dateOfBirth")} />
+          <FormField label="Date of birth" htmlFor="dateOfBirth" error={form.formState.errors.dateOfBirth?.message} required>
+            <DateInput id="dateOfBirth" type="date" {...form.register("dateOfBirth")} />
           </FormField>
-          <FormField label="ID issue date" htmlFor="idIssueDate" error={form.formState.errors.idIssueDate?.message}>
-            <Input id="idIssueDate" type="date" {...form.register("idIssueDate")} />
+          <FormField label="ID issue date" htmlFor="idIssueDate" error={form.formState.errors.idIssueDate?.message} required>
+            <DateInput id="idIssueDate" type="date" {...form.register("idIssueDate")} />
           </FormField>
-          <FormField label="ID expiry date" htmlFor="idExpiryDate" error={form.formState.errors.idExpiryDate?.message}>
-            <Input id="idExpiryDate" type="date" {...form.register("idExpiryDate")} />
+          <FormField label="ID expiry date" htmlFor="idExpiryDate" error={form.formState.errors.idExpiryDate?.message} required>
+            <DateInput id="idExpiryDate" type="date" {...form.register("idExpiryDate")} />
           </FormField>
           <FormField
             label="Current address"
             htmlFor="currentAddress"
             error={form.formState.errors.currentAddress?.message}
+            required
           >
             <Input id="currentAddress" {...form.register("currentAddress")} />
           </FormField>
@@ -425,6 +596,7 @@ export function DriverForm({
             label="Permanent address"
             htmlFor="permanentAddress"
             error={form.formState.errors.permanentAddress?.message}
+            required
           >
             <Input id="permanentAddress" {...form.register("permanentAddress")} />
           </FormField>
@@ -432,6 +604,7 @@ export function DriverForm({
             label="Emergency contact number"
             htmlFor="emergencyContactNumber"
             error={form.formState.errors.emergencyContactNumber?.message}
+            required
           >
             <Input
               id="emergencyContactNumber"
@@ -452,6 +625,7 @@ export function DriverForm({
             label="Emergency relation"
             htmlFor="emergencyRelation"
             error={form.formState.errors.emergencyRelation?.message}
+            required
           >
             <Select id="emergencyRelation" {...form.register("emergencyRelation")}>
               <option value="">Select emergency relation</option>
@@ -466,6 +640,7 @@ export function DriverForm({
             label="Emergency contact name"
             htmlFor="emergencyContactName"
             error={form.formState.errors.emergencyContactName?.message}
+            required
           >
             <Input id="emergencyContactName" {...form.register("emergencyContactName")} />
           </FormField>
@@ -475,35 +650,38 @@ export function DriverForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">License Details</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <ImageUploadField
-            id="licenseFrontImage"
-            label="License Front Image"
-            value={watchedLicenseFrontImage}
-            error={form.formState.errors.licenseFrontImage?.message}
-            onChange={(value) =>
-              form.setValue("licenseFrontImage", value, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            }
-          />
-          <ImageUploadField
-            id="licenseBackImage"
-            label="License Back Image"
-            value={watchedLicenseBackImage}
-            error={form.formState.errors.licenseBackImage?.message}
-            onChange={(value) =>
-              form.setValue("licenseBackImage", value, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            }
-          />
+        <div className={formGridClassName}>
+          <div className={cn("md:col-span-2 lg:col-span-3", imageGridClassName)}>
+            <ImageUploadField
+              id="licenseFrontImage"
+              label="License Front Image"
+              value={watchedLicenseFrontImage}
+              error={form.formState.errors.licenseFrontImage?.message}
+              onChange={(value) =>
+                form.setValue("licenseFrontImage", value, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
+            <ImageUploadField
+              id="licenseBackImage"
+              label="License Back Image"
+              value={watchedLicenseBackImage}
+              error={form.formState.errors.licenseBackImage?.message}
+              onChange={(value) =>
+                form.setValue("licenseBackImage", value, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
+          </div>
           <FormField
             label="License number"
             htmlFor="licenseNumber"
             error={form.formState.errors.licenseNumber?.message}
+            required
           >
             <Input id="licenseNumber" {...form.register("licenseNumber")} />
           </FormField>
@@ -511,15 +689,23 @@ export function DriverForm({
             <Input id="licenseNameMirror" value={watchedName} disabled readOnly />
           </FormField>
           <FormField label="CNIC" htmlFor="licenseCnicMirror">
-            <Input id="licenseCnicMirror" value={watchedCnic} disabled readOnly />
+            <Input id="licenseCnicMirror" value={watchedCnic} readOnly />
           </FormField>
           <FormField label="Date of birth" htmlFor="licenseDateOfBirthMirror">
-            <Input id="licenseDateOfBirthMirror" type="date" value={watchedDateOfBirth} disabled readOnly />
+            <DateInput id="licenseDateOfBirthMirror" type="date" value={watchedDateOfBirth} readOnly />
           </FormField>
-          <FormField label="Height (ft)" htmlFor="height" error={form.formState.errors.height?.message}>
-            <Input id="height" {...form.register("height")} />
-          </FormField>
-          <FormField label="Blood group" htmlFor="bloodGroup" error={form.formState.errors.bloodGroup?.message}>
+          <input type="hidden" {...form.register("height")} />
+          <HeightField
+            value={watchedHeight}
+            error={form.formState.errors.height?.message}
+            onChange={(value) =>
+              form.setValue("height", value, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+          />
+          <FormField label="Blood group" htmlFor="bloodGroup" error={form.formState.errors.bloodGroup?.message} required>
             <Select id="bloodGroup" {...form.register("bloodGroup")}>
               <option value="">Select blood group</option>
               {bloodGroupOptions.map((option) => (
@@ -533,20 +719,23 @@ export function DriverForm({
             label="License issue date"
             htmlFor="licenseIssueDate"
             error={form.formState.errors.licenseIssueDate?.message}
+            required
           >
-            <Input id="licenseIssueDate" type="date" {...form.register("licenseIssueDate")} />
+            <DateInput id="licenseIssueDate" type="date" {...form.register("licenseIssueDate")} />
           </FormField>
           <FormField
             label="License expiry date"
             htmlFor="licenseExpiryDate"
             error={form.formState.errors.licenseExpiryDate?.message}
+            required
           >
-            <Input id="licenseExpiryDate" type="date" {...form.register("licenseExpiryDate")} />
+            <DateInput id="licenseExpiryDate" type="date" {...form.register("licenseExpiryDate")} />
           </FormField>
           <FormField
             label="Licensing authority"
             htmlFor="licensingAuthority"
             error={form.formState.errors.licensingAuthority?.message}
+            required
           >
             <Input id="licensingAuthority" {...form.register("licensingAuthority")} />
           </FormField>

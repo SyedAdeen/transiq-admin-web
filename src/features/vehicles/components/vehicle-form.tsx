@@ -2,9 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch, type DefaultValues } from "react-hook-form";
 
+import { DateInput } from "@/components/forms/date-input";
 import { FormField } from "@/components/forms/form-field";
 import { SearchableSelect } from "@/components/forms/searchable-select";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -14,6 +15,7 @@ import { Select } from "@/components/ui/select";
 import { useDriversQuery } from "@/features/drivers/hooks";
 import { vehicleSchema, type VehicleFormValues } from "@/features/vehicles/schemas/vehicle-schema";
 import { vehicleBrandOptions, vehicleColorOptions } from "@/features/vehicles/utils/vehicle-options";
+import { cn } from "@/lib/utils/cn";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatCnic } from "@/lib/utils/format";
 
@@ -25,6 +27,9 @@ const VEHICLE_TYPE_OPTIONS = [
   { value: "Van", label: "Van" },
   { value: "Tanker", label: "Tanker" },
 ] as const;
+
+const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
+const imageGridClassName = "grid gap-4 md:grid-cols-2";
 
 function isFile(value: VehicleFormValues["registrationCardFront"] | undefined): value is File {
   return typeof File !== "undefined" && value instanceof File;
@@ -48,24 +53,6 @@ function getInputDateValue(value?: string | null) {
   }
 
   return date.toISOString().slice(0, 10);
-}
-
-function getImageFieldFileName(value?: File | string) {
-  if (!value) {
-    return "No file selected";
-  }
-
-  if (isFile(value)) {
-    return value.name;
-  }
-
-  try {
-    const url = new URL(value);
-    const segment = url.pathname.split("/").filter(Boolean).pop();
-    return segment || "Existing image";
-  } catch {
-    return "Existing image";
-  }
 }
 
 function keepDigitsOnly(value: string) {
@@ -121,6 +108,7 @@ function RegistrationCardUploadField({
   onChange: (value: File) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const previewUrl = useMemo(() => {
     if (!value) {
       return "";
@@ -137,51 +125,88 @@ function RegistrationCardUploadField({
     return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl, value]);
 
-  const helperText = value
-    ? isFile(value)
-      ? "Selected image is ready to submit."
-      : "Existing uploaded image is shown below."
-    : undefined;
+  const fieldError = error && !value ? "No file chosen" : error;
 
   return (
-    <FormField label={label} htmlFor={id} error={error} hint={helperText}>
-      <div className="space-y-3">
-        <input
-          ref={inputRef}
-          id={id}
-          type="file"
-          accept="image/*"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
+    <>
+      <FormField label={label} htmlFor={id} error={fieldError} required>
+        <div className="space-y-3">
+          <input
+            ref={inputRef}
+            id={id}
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
 
-            if (file) {
-              onChange(file);
-            }
+              if (file) {
+                onChange(file);
+              }
 
-            event.target.value = "";
-          }}
-          className="sr-only"
-        />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={() => inputRef.current?.click()}>
-            Choose image
-          </Button>
-          <div className="min-w-0 rounded-2xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-600">
-            <span className="block truncate">{getImageFieldFileName(value)}</span>
+              event.target.value = "";
+            }}
+            className="sr-only"
+          />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-9 w-full px-3 py-0 sm:w-auto"
+              onClick={() => inputRef.current?.click()}
+            >
+              Choose image
+            </Button>
+          </div>
+          {previewUrl ? (
+            <span
+              role="button"
+              tabIndex={0}
+              className="block w-fit cursor-zoom-in"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setIsPreviewOpen(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setIsPreviewOpen(true);
+                }
+              }}
+            >
+              <Image
+                src={previewUrl}
+                alt={label}
+                width={224}
+                height={144}
+                unoptimized
+                className="h-36 w-56 rounded-2xl border border-[var(--color-border)] bg-white object-contain p-2"
+              />
+            </span>
+          ) : null}
+        </div>
+      </FormField>
+      {previewUrl && isPreviewOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={label}
+          onClick={() => setIsPreviewOpen(false)}
+        >
+          <div className="max-h-full max-w-5xl rounded-2xl bg-white p-3" onClick={(event) => event.stopPropagation()}>
+            <Image
+              src={previewUrl}
+              alt={label}
+              width={960}
+              height={720}
+              unoptimized
+              className="max-h-[80vh] w-auto max-w-full object-contain"
+            />
           </div>
         </div>
-        {previewUrl ? (
-          <Image
-            src={previewUrl}
-            alt={label}
-            width={160}
-            height={112}
-            unoptimized
-            className="h-28 w-40 rounded-2xl border border-[var(--color-border)] bg-white object-contain p-2"
-          />
-        ) : null}
-      </div>
-    </FormField>
+      ) : null}
+    </>
   );
 }
 
@@ -233,15 +258,16 @@ export function VehicleForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Vehicle Details</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={formGridClassName}>
           <FormField
             label="Registration number"
             htmlFor="vehicleNumber"
             error={form.formState.errors.vehicleNumber?.message}
+            required
           >
             <Input id="vehicleNumber" {...form.register("vehicleNumber")} />
           </FormField>
-          <FormField label="Type" htmlFor="type" error={form.formState.errors.type?.message}>
+          <FormField label="Type" htmlFor="type" error={form.formState.errors.type?.message} required>
             <Select id="type" {...form.register("type")}>
               <option value="">Select vehicle type</option>
               {VEHICLE_TYPE_OPTIONS.map((option) => (
@@ -251,7 +277,7 @@ export function VehicleForm({
               ))}
             </Select>
           </FormField>
-          <FormField label="Make" htmlFor="make" error={form.formState.errors.make?.message}>
+          <FormField label="Make" htmlFor="make" error={form.formState.errors.make?.message} required>
             <Controller
               control={form.control}
               name="make"
@@ -268,13 +294,13 @@ export function VehicleForm({
               )}
             />
           </FormField>
-          <FormField label="Maker name" htmlFor="makerName" error={form.formState.errors.makerName?.message}>
+          <FormField label="Maker name" htmlFor="makerName" error={form.formState.errors.makerName?.message} required>
             <Input id="makerName" maxLength={30} {...form.register("makerName")} />
           </FormField>
-          <FormField label="Body type" htmlFor="bodyType" error={form.formState.errors.bodyType?.message}>
+          <FormField label="Body type" htmlFor="bodyType" error={form.formState.errors.bodyType?.message} required>
             <Input id="bodyType" {...form.register("bodyType")} />
           </FormField>
-          <FormField label="Color" htmlFor="color" error={form.formState.errors.color?.message}>
+          <FormField label="Color" htmlFor="color" error={form.formState.errors.color?.message} required>
             <Controller
               control={form.control}
               name="color"
@@ -295,16 +321,18 @@ export function VehicleForm({
             label="Seating capacity"
             htmlFor="seatingCapacity"
             error={form.formState.errors.seatingCapacity?.message}
+            required
           >
             <Input id="seatingCapacity" inputMode="numeric" pattern="[0-9]*" {...registerDigitsOnlyField("seatingCapacity")} />
           </FormField>
-          <FormField label="Horse power/CC" htmlFor="horsePowerCc" error={form.formState.errors.horsePowerCc?.message}>
+          <FormField label="Horse power/CC" htmlFor="horsePowerCc" error={form.formState.errors.horsePowerCc?.message} required>
             <Input id="horsePowerCc" inputMode="numeric" pattern="[0-9]*" {...registerDigitsOnlyField("horsePowerCc")} />
           </FormField>
           <FormField
             label="Manufacturing year"
             htmlFor="manufacturingYear"
             error={form.formState.errors.manufacturingYear?.message}
+            required
           >
             <Input
               id="manufacturingYear"
@@ -314,7 +342,7 @@ export function VehicleForm({
               {...registerDigitsOnlyField("manufacturingYear")}
             />
           </FormField>
-          <FormField label="Fuel capacity (ltr)" htmlFor="fuelCapacity" error={form.formState.errors.fuelCapacity?.message}>
+          <FormField label="Fuel capacity (ltr)" htmlFor="fuelCapacity" error={form.formState.errors.fuelCapacity?.message} required>
             <Input id="fuelCapacity" inputMode="numeric" pattern="[0-9]*" {...registerDigitsOnlyField("fuelCapacity")} />
           </FormField>
         </div>
@@ -324,32 +352,35 @@ export function VehicleForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Registration Details</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <RegistrationCardUploadField
-            id="registrationCardFront"
-            label="Registration Card Front"
-            value={watchedRegistrationCardFront}
-            error={form.formState.errors.registrationCardFront?.message}
-            onChange={(value) => form.setValue("registrationCardFront", value, { shouldDirty: true, shouldValidate: true })}
-          />
-          <RegistrationCardUploadField
-            id="registrationCardBack"
-            label="Registration Card Back"
-            value={watchedRegistrationCardBack}
-            error={form.formState.errors.registrationCardBack?.message}
-            onChange={(value) => form.setValue("registrationCardBack", value, { shouldDirty: true, shouldValidate: true })}
-          />
-          <FormField label="Owner name" htmlFor="ownerName" error={form.formState.errors.ownerName?.message}>
+        <div className={formGridClassName}>
+          <div className={cn("md:col-span-2 lg:col-span-3", imageGridClassName)}>
+            <RegistrationCardUploadField
+              id="registrationCardFront"
+              label="Registration Card Front"
+              value={watchedRegistrationCardFront}
+              error={form.formState.errors.registrationCardFront?.message}
+              onChange={(value) => form.setValue("registrationCardFront", value, { shouldDirty: true, shouldValidate: true })}
+            />
+            <RegistrationCardUploadField
+              id="registrationCardBack"
+              label="Registration Card Back"
+              value={watchedRegistrationCardBack}
+              error={form.formState.errors.registrationCardBack?.message}
+              onChange={(value) => form.setValue("registrationCardBack", value, { shouldDirty: true, shouldValidate: true })}
+            />
+          </div>
+          <FormField label="Owner name" htmlFor="ownerName" error={form.formState.errors.ownerName?.message} required>
             <Input id="ownerName" {...form.register("ownerName")} />
           </FormField>
           <FormField
             label="Father/husband name"
             htmlFor="fatherHusbandName"
             error={form.formState.errors.fatherHusbandName?.message}
+            required
           >
             <Input id="fatherHusbandName" {...form.register("fatherHusbandName")} />
           </FormField>
-          <FormField label="CNIC" htmlFor="cnic" error={form.formState.errors.cnic?.message} hint="Use 12345-1234567-1 format">
+          <FormField label="CNIC" htmlFor="cnic" error={form.formState.errors.cnic?.message} hint="Use 12345-1234567-1 format" required>
             <Input
               id="cnic"
               inputMode="numeric"
@@ -365,25 +396,27 @@ export function VehicleForm({
               })}
             />
           </FormField>
-          <FormField label="Engine number" htmlFor="engineNumber" error={form.formState.errors.engineNumber?.message}>
+          <FormField label="Engine number" htmlFor="engineNumber" error={form.formState.errors.engineNumber?.message} required>
             <Input id="engineNumber" {...form.register("engineNumber")} />
           </FormField>
-          <FormField label="Chassis number" htmlFor="chassisNumber" error={form.formState.errors.chassisNumber?.message}>
+          <FormField label="Chassis number" htmlFor="chassisNumber" error={form.formState.errors.chassisNumber?.message} required>
             <Input id="chassisNumber" {...form.register("chassisNumber")} />
           </FormField>
           <FormField
             label="Import/purchase date"
             htmlFor="importPurchaseDate"
             error={form.formState.errors.importPurchaseDate?.message}
+            required
           >
-            <Input id="importPurchaseDate" type="date" {...form.register("importPurchaseDate")} />
+            <DateInput id="importPurchaseDate" type="date" {...form.register("importPurchaseDate")} />
           </FormField>
           <FormField
             label="Registration date"
             htmlFor="registrationDate"
             error={form.formState.errors.registrationDate?.message}
+            required
           >
-            <Input id="registrationDate" type="date" {...form.register("registrationDate")} />
+            <DateInput id="registrationDate" type="date" {...form.register("registrationDate")} />
           </FormField>
           <FormField label="Tax paid lifetime" htmlFor="taxPaidLifetime">
             <div className="flex min-h-[42px] items-center gap-3 rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-700">
@@ -391,8 +424,8 @@ export function VehicleForm({
               <span>Lifetime tax paid</span>
             </div>
           </FormField>
-          <FormField label="Tax paid up to" htmlFor="taxPaidUpTo" error={form.formState.errors.taxPaidUpTo?.message}>
-            <Input id="taxPaidUpTo" type="date" disabled={watchedTaxPaidLifetime} {...form.register("taxPaidUpTo")} />
+          <FormField label="Tax paid up to" htmlFor="taxPaidUpTo" error={form.formState.errors.taxPaidUpTo?.message} required={!watchedTaxPaidLifetime}>
+            <DateInput id="taxPaidUpTo" type="date" disabled={watchedTaxPaidLifetime} {...form.register("taxPaidUpTo")} />
           </FormField>
         </div>
       </div>

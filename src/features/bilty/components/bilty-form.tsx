@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef } from "react";
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
+import { DateInput } from "@/components/forms/date-input";
 import { FormField } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,8 @@ import {
 } from "@/features/bilty/utils/bilty-form";
 import { cn } from "@/lib/utils/cn";
 import { formatPakPhoneNumber } from "@/lib/utils/format";
+
+const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
 
 export function BiltyForm({
   defaultValues,
@@ -120,14 +123,14 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Header</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className={formGridClassName}>
           <FormField label="Company Name" htmlFor="companyName">
             <Input id="companyName" value={companyName} disabled readOnly />
           </FormField>
-          <FormField label="Date" htmlFor="date" error={form.formState.errors.date?.message}>
-            <Input id="date" type="date" {...form.register("date")} />
+          <FormField label="Date" htmlFor="date" error={form.formState.errors.date?.message} required>
+            <DateInput id="date" type="date" {...form.register("date")} />
           </FormField>
-          <FormField label="Bilty Number" htmlFor="biltyNumber" error={form.formState.errors.biltyNumber?.message}>
+          <FormField label="Bilty Number" htmlFor="biltyNumber" error={form.formState.errors.biltyNumber?.message} required>
             <Input id="biltyNumber" placeholder="EB-2026-0001" {...form.register("biltyNumber")} />
           </FormField>
         </div>
@@ -137,8 +140,8 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Transport Info</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Vehicle" htmlFor="vehicleId" error={form.formState.errors.vehicleId?.message}>
+        <div className={formGridClassName}>
+          <FormField label="Vehicle" htmlFor="vehicleId" error={form.formState.errors.vehicleId?.message} required>
             <Select id="vehicleId" {...form.register("vehicleId")} disabled={vehiclesQuery.isLoading}>
               <option value="">Select vehicle</option>
               {(vehiclesQuery.data ?? []).map((vehicle) => (
@@ -148,7 +151,7 @@ export function BiltyForm({
               ))}
             </Select>
           </FormField>
-          <FormField label="Driver" htmlFor="driverId" error={form.formState.errors.driverId?.message}>
+          <FormField label="Driver" htmlFor="driverId" error={form.formState.errors.driverId?.message} required>
             <Select id="driverId" {...form.register("driverId")} disabled={driversQuery.isLoading}>
               <option value="">Select driver</option>
               {(driversQuery.data ?? []).map((driver) => (
@@ -185,7 +188,7 @@ export function BiltyForm({
             <p className="text-sm text-amber-700">Unable to load transport detail options.</p>
           ) : null}
           {selectedTransportType === "container" ? (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className={formGridClassName}>
               <FormField label="Container Type" htmlFor="containerTypeId" error={form.formState.errors.containerTypeId?.message}>
                 <Select id="containerTypeId" {...form.register("containerTypeId")} disabled={transportOptionsQuery.isLoading}>
                   <option value="">Select container type</option>
@@ -240,7 +243,7 @@ export function BiltyForm({
             </div>
           ) : null}
           {selectedTransportType === "tanker" ? (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className={formGridClassName}>
               <FormField label="Tanker Type" htmlFor="tankerTypeId" error={form.formState.errors.tankerTypeId?.message}>
                 <Select id="tankerTypeId" {...form.register("tankerTypeId")} disabled={transportOptionsQuery.isLoading}>
                   <option value="">Select tanker type</option>
@@ -299,45 +302,47 @@ export function BiltyForm({
                 htmlFor="calibrationExpiryDate"
                 error={form.formState.errors.calibrationExpiryDate?.message}
               >
-                <Input id="calibrationExpiryDate" type="date" {...form.register("calibrationExpiryDate")} />
+                <DateInput id="calibrationExpiryDate" type="date" {...form.register("calibrationExpiryDate")} />
               </FormField>
               <FormField
                 label="Pressure Test Expiry Date"
                 htmlFor="pressureTestExpiryDate"
                 error={form.formState.errors.pressureTestExpiryDate?.message}
               >
-                <Input id="pressureTestExpiryDate" type="date" {...form.register("pressureTestExpiryDate")} />
+                <DateInput id="pressureTestExpiryDate" type="date" {...form.register("pressureTestExpiryDate")} />
               </FormField>
               <FormField label="Last Cleaning Date" htmlFor="lastCleaningDate" error={form.formState.errors.lastCleaningDate?.message}>
-                <Input id="lastCleaningDate" type="date" {...form.register("lastCleaningDate")} />
+                <DateInput id="lastCleaningDate" type="date" {...form.register("lastCleaningDate")} />
               </FormField>
               <FormField
                 label="Hazardous Goods Permit Expiry"
                 htmlFor="hazardousGoodsPermitExpiry"
                 error={form.formState.errors.hazardousGoodsPermitExpiry?.message}
               >
-                <Input id="hazardousGoodsPermitExpiry" type="date" {...form.register("hazardousGoodsPermitExpiry")} />
+                <DateInput id="hazardousGoodsPermitExpiry" type="date" {...form.register("hazardousGoodsPermitExpiry")} />
               </FormField>
-              <FormField
-                label="Compartment Details"
-                htmlFor="compartmentDetails"
-                error={form.formState.errors.compartmentDetails?.message}
-                hint='Use JSON, for example [{"name":"A","capacity":5000}]'
-              >
-                <textarea
-                  id="compartmentDetails"
-                  rows={4}
-                  className={cn(
-                    "w-full rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
-                    "resize-y",
-                  )}
-                  {...form.register("compartmentDetails")}
-                />
-              </FormField>
+              <div className="md:col-span-2 lg:col-span-3">
+                <FormField
+                  label="Compartment Details"
+                  htmlFor="compartmentDetails"
+                  error={form.formState.errors.compartmentDetails?.message}
+                  hint='Use JSON, for example [{"name":"A","capacity":5000}]'
+                >
+                  <textarea
+                    id="compartmentDetails"
+                    rows={4}
+                    className={cn(
+                      "w-full rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
+                      "resize-y",
+                    )}
+                    {...form.register("compartmentDetails")}
+                  />
+                </FormField>
+              </div>
             </div>
           ) : null}
           {selectedTransportType === "trailer" ? (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className={formGridClassName}>
               <FormField label="Trailer Type" htmlFor="trailerTypeId" error={form.formState.errors.trailerTypeId?.message}>
                 <Select id="trailerTypeId" {...form.register("trailerTypeId")} disabled={transportOptionsQuery.isLoading}>
                   <option value="">Select trailer type</option>
@@ -377,7 +382,7 @@ export function BiltyForm({
             </div>
           ) : null}
           {selectedTransportType === "truck" ? (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className={formGridClassName}>
               <FormField label="Truck Body Type" htmlFor="truckBodyTypeId" error={form.formState.errors.truckBodyTypeId?.message}>
                 <Select id="truckBodyTypeId" {...form.register("truckBodyTypeId")} disabled={transportOptionsQuery.isLoading}>
                   <option value="">Select truck body type</option>
@@ -405,12 +410,12 @@ export function BiltyForm({
                 </div>
               </FormField>
               <FormField label="Permit Expiry Date" htmlFor="permitExpiryDate" error={form.formState.errors.permitExpiryDate?.message}>
-                <Input id="permitExpiryDate" type="date" {...form.register("permitExpiryDate")} />
+                <DateInput id="permitExpiryDate" type="date" {...form.register("permitExpiryDate")} />
               </FormField>
             </div>
           ) : null}
           {selectedTransportType === "pickup-van" ? (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className={formGridClassName}>
               <FormField label="Pickup Van Type" htmlFor="pickupVanTypeId" error={form.formState.errors.pickupVanTypeId?.message}>
                 <Select id="pickupVanTypeId" {...form.register("pickupVanTypeId")} disabled={transportOptionsQuery.isLoading}>
                   <option value="">Select pickup van type</option>
@@ -440,11 +445,11 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Route</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Origin" htmlFor="origin" error={form.formState.errors.origin?.message}>
+        <div className={formGridClassName}>
+          <FormField label="Origin" htmlFor="origin" error={form.formState.errors.origin?.message} required>
             <Input id="origin" {...form.register("origin")} />
           </FormField>
-          <FormField label="Destination" htmlFor="destination" error={form.formState.errors.destination?.message}>
+          <FormField label="Destination" htmlFor="destination" error={form.formState.errors.destination?.message} required>
             <Input id="destination" {...form.register("destination")} />
           </FormField>
         </div>
@@ -457,8 +462,8 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Sender / Receiver</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Sender Name" htmlFor="senderName" error={form.formState.errors.senderName?.message}>
+        <div className={formGridClassName}>
+          <FormField label="Sender Name" htmlFor="senderName" error={form.formState.errors.senderName?.message} required>
             <Input id="senderName" {...form.register("senderName")} />
           </FormField>
           <FormField
@@ -466,6 +471,7 @@ export function BiltyForm({
             htmlFor="senderPhoneNumber"
             error={form.formState.errors.senderPhoneNumber?.message}
             hint="Must start with 03 and contain 11 digits"
+            required
           >
             <Input
               id="senderPhoneNumber"
@@ -482,7 +488,7 @@ export function BiltyForm({
               })}
             />
           </FormField>
-          <FormField label="Receiver Name" htmlFor="receiverName" error={form.formState.errors.receiverName?.message}>
+          <FormField label="Receiver Name" htmlFor="receiverName" error={form.formState.errors.receiverName?.message} required>
             <Input id="receiverName" {...form.register("receiverName")} />
           </FormField>
           <FormField
@@ -490,6 +496,7 @@ export function BiltyForm({
             htmlFor="receiverPhoneNumber"
             error={form.formState.errors.receiverPhoneNumber?.message}
             hint="Must start with 03 and contain 11 digits"
+            required
           >
             <Input
               id="receiverPhoneNumber"
@@ -513,7 +520,7 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Goods Details</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={formGridClassName}>
           <FormField label="Serial Number" htmlFor="serialNumber" error={form.formState.errors.serialNumber?.message}>
             <Input
               id="serialNumber"
@@ -523,31 +530,33 @@ export function BiltyForm({
               })}
             />
           </FormField>
-          <FormField
-            label="Particular"
-            htmlFor="particular"
-            error={form.formState.errors.particular?.message}
-            hint="Add description lines and each line will be formatted as a bullet automatically."
-          >
-            <textarea
-              id="particular"
-              rows={4}
-              className={cn(
-                "w-full rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
-                "resize-y",
-              )}
-              {...form.register("particular", {
-                onChange: (event) => {
-                  form.setValue("particular", formatBulletList(event.target.value), {
-                    shouldValidate: true,
-                    shouldDirty: true,
-                  });
-                },
-              })}
-            />
-          </FormField>
-          <div className="grid gap-4 md:col-span-2 md:grid-cols-3">
-            <FormField label="Quantity" htmlFor="quantity" error={form.formState.errors.quantity?.message}>
+          <div className="md:col-span-2 lg:col-span-3">
+            <FormField
+              label="Particular"
+              htmlFor="particular"
+              error={form.formState.errors.particular?.message}
+              hint="Add description lines and each line will be formatted as a bullet automatically."
+            >
+              <textarea
+                id="particular"
+                rows={4}
+                className={cn(
+                  "w-full rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
+                  "resize-y",
+                )}
+                {...form.register("particular", {
+                  onChange: (event) => {
+                    form.setValue("particular", formatBulletList(event.target.value), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    });
+                  },
+                })}
+              />
+            </FormField>
+          </div>
+          <div className="grid gap-4 md:col-span-2 md:grid-cols-3 lg:col-span-3">
+            <FormField label="Quantity" htmlFor="quantity" error={form.formState.errors.quantity?.message} required>
               <Input
                 id="quantity"
                 inputMode="numeric"
@@ -556,7 +565,7 @@ export function BiltyForm({
                 })}
               />
             </FormField>
-            <FormField label="Factor" htmlFor="factor" error={form.formState.errors.factor?.message}>
+            <FormField label="Factor" htmlFor="factor" error={form.formState.errors.factor?.message} required>
               <Select id="factor" {...form.register("factor")}>
                 <option value="">Select factor</option>
                 {biltyFactorOptions.map((option) => (
@@ -581,7 +590,7 @@ export function BiltyForm({
               />
             </FormField>
           </div>
-          <FormField label="Total Fare" htmlFor="totalFare" error={form.formState.errors.totalFare?.message}>
+          <FormField label="Total Fare" htmlFor="totalFare" error={form.formState.errors.totalFare?.message} required>
             <Input
               id="totalFare"
               inputMode="numeric"
@@ -597,8 +606,8 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Financial</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <FormField label="Currency" htmlFor="currency" error={form.formState.errors.currency?.message}>
+        <div className={formGridClassName}>
+          <FormField label="Currency" htmlFor="currency" error={form.formState.errors.currency?.message} required>
             <Select id="currency" {...form.register("currency")}>
               {biltyCurrencyOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -640,30 +649,33 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Timeline</h2>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={formGridClassName}>
           <FormField
             label="Issue Date & Time"
             htmlFor="issueDateTime"
             error={form.formState.errors.issueDateTime?.message}
+            required
           >
-            <Input id="issueDateTime" type="datetime-local" {...form.register("issueDateTime")} />
+            <DateInput id="issueDateTime" type="datetime-local" {...form.register("issueDateTime")} />
           </FormField>
-          <FormField label="Issued By" htmlFor="issuedBy" error={form.formState.errors.issuedBy?.message}>
+          <FormField label="Issued By" htmlFor="issuedBy" error={form.formState.errors.issuedBy?.message} required>
             <Input id="issuedBy" {...form.register("issuedBy")} />
           </FormField>
           <FormField
             label="Departure Date & Time"
             htmlFor="departureDateTime"
             error={form.formState.errors.departureDateTime?.message}
+            required
           >
-            <Input id="departureDateTime" type="datetime-local" {...form.register("departureDateTime")} />
+            <DateInput id="departureDateTime" type="datetime-local" {...form.register("departureDateTime")} />
           </FormField>
           <FormField
             label="Arrival Date & Time"
             htmlFor="arrivalDateTime"
             error={form.formState.errors.arrivalDateTime?.message}
+            required
           >
-            <Input id="arrivalDateTime" type="datetime-local" {...form.register("arrivalDateTime")} />
+            <DateInput id="arrivalDateTime" type="datetime-local" {...form.register("arrivalDateTime")} />
           </FormField>
         </div>
       </div>

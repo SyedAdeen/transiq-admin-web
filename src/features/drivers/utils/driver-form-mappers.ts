@@ -92,6 +92,18 @@ function toIsoDateString(value: string) {
   return new Date(`${value}T00:00:00.000Z`).toISOString();
 }
 
+function normalizeHeightValue(value?: string | null) {
+  const trimmed = value?.trim();
+
+  if (!trimmed) {
+    return "";
+  }
+
+  const [feet = "", inches = "0"] = trimmed.split(".");
+
+  return `${feet}.${Number(inches || "0")}`;
+}
+
 export function mapDriverToFormValues(driver?: Driver): Partial<DriverFormValues> | undefined {
   if (!driver) {
     return undefined;
@@ -117,7 +129,7 @@ export function mapDriverToFormValues(driver?: Driver): Partial<DriverFormValues
     emergencyContactName: driver.emergencyContactName ?? "",
     licenseFrontImage: driver.licenseFrontImage ?? "",
     licenseBackImage: driver.licenseBackImage ?? "",
-    height: driver.height ?? "",
+    height: normalizeHeightValue(driver.height),
     bloodGroup: driver.bloodGroup ? bloodGroupFromApiMap[driver.bloodGroup] : undefined,
     licenseIssueDate: toDateInputValue(driver.licenseIssueDate),
     licenseExpiryDate: toDateInputValue(driver.licenseExpiryDate),
@@ -135,6 +147,7 @@ export function mapDriverFormValuesToPayload(values: DriverFormValues): DriverPa
     idExpiryDate: toIsoDateString(values.idExpiryDate),
     emergencyRelation: values.emergencyRelation,
     bloodGroup: bloodGroupToApiMap[values.bloodGroup],
+    height: normalizeHeightValue(values.height),
     licenseIssueDate: toIsoDateString(values.licenseIssueDate),
     licenseExpiryDate: toIsoDateString(values.licenseExpiryDate),
     approvedVehicleTypes: values.approvedVehicleTypes.map((value) => value.toString()),
