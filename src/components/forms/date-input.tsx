@@ -43,7 +43,7 @@ export function DateInput({ max, onChange, onInput, onMouseDown, type, ...props 
     input.focus();
   }
 
-  function handleInput(event: React.FormEvent<HTMLInputElement>) {
+  function handleInput(event: React.InputEvent<HTMLInputElement>) {
     clampYear(event.currentTarget);
     onInput?.(event);
   }
