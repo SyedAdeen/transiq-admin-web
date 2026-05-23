@@ -22,9 +22,11 @@ function toVehicleFormData(payload: VehiclePayload) {
 
   appendIfPresent(formData, "vehicleNumber", payload.vehicleNumber);
   appendIfPresent(formData, "type", payload.type);
-  appendIfPresent(formData, "driverId", payload.driverId);
+  appendIfPresent(formData, "ready", payload.ready);
+  appendIfPresent(formData, "remarks", payload.remarks);
   appendIfPresent(formData, "registrationCardFront", payload.registrationCardFront);
   appendIfPresent(formData, "registrationCardBack", payload.registrationCardBack);
+  appendIfPresent(formData, "companyName", payload.companyName);
   appendIfPresent(formData, "ownerName", payload.ownerName);
   appendIfPresent(formData, "fatherHusbandName", payload.fatherHusbandName);
   appendIfPresent(formData, "cnic", payload.cnic);
@@ -36,9 +38,9 @@ function toVehicleFormData(payload: VehiclePayload) {
   appendIfPresent(formData, "seatingCapacity", payload.seatingCapacity);
   appendIfPresent(formData, "makerName", payload.makerName);
   appendIfPresent(formData, "horsePowerCc", payload.horsePowerCc);
-  appendIfPresent(formData, "bodyType", payload.bodyType);
   appendIfPresent(formData, "manufacturingYear", payload.manufacturingYear);
   appendIfPresent(formData, "color", payload.color);
+  appendIfPresent(formData, "fuelType", payload.fuelType);
   appendIfPresent(formData, "fuelCapacity", payload.fuelCapacity);
   appendIfPresent(formData, "taxPaidUpTo", payload.taxPaidUpTo);
   appendIfPresent(formData, "taxPaidLifetime", payload.taxPaidLifetime);

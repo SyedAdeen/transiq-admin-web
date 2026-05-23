@@ -15,11 +15,33 @@ import { useToastError } from "@/hooks/use-toast-error";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
-import { formatCnic } from "@/lib/utils/format";
 
 import { AssignDriverDialog } from "@/features/vehicles/components/assign-driver-dialog";
 import { useDeleteVehicleMutation, useVehiclesQuery } from "@/features/vehicles/hooks";
-import type { Vehicle } from "@/features/vehicles/types";
+import type { Vehicle, VehicleBiltySummary } from "@/features/vehicles/types";
+
+const activeBiltyStatuses = new Set(["CREATED", "IN_TRANSIT"]);
+
+function getBiltyTimestamp(bilty: VehicleBiltySummary) {
+  const value = bilty.updatedAt ?? bilty.createdAt;
+
+  if (!value) {
+    return 0;
+  }
+
+  const timestamp = new Date(value).getTime();
+  return Number.isNaN(timestamp) ? 0 : timestamp;
+}
+
+function getLatestActiveBilty(vehicle: Vehicle) {
+  return [...(vehicle.bilties ?? [])]
+    .filter((bilty) => bilty.status && activeBiltyStatuses.has(bilty.status))
+    .sort((first, second) => getBiltyTimestamp(second) - getBiltyTimestamp(first))[0];
+}
+
+function formatReadyStatus(ready?: Vehicle["ready"]) {
+  return ready === "yes" ? "Yes" : "No";
+}
 
 export function VehiclesPageClient() {
   const [search, setSearch] = useState("");
@@ -40,11 +62,12 @@ export function VehiclesPageClient() {
       [
         vehicle.vehicleNumber,
         vehicle.type,
-        vehicle.ownerName ?? "",
-        vehicle.cnic ?? "",
-        vehicle.engineNumber ?? "",
-        vehicle.chassisNumber ?? "",
         vehicle.make ?? "",
+        vehicle.makerName ?? "",
+        vehicle.horsePowerCc ?? "",
+        vehicle.fuelType ?? "",
+        vehicle.ready ?? "",
+        getLatestActiveBilty(vehicle)?.biltyNumber ?? "",
         vehicle.driver?.name ?? "",
       ]
         .join(" ")
@@ -105,17 +128,34 @@ export function VehiclesPageClient() {
           />
         }
         columns={[
-          { key: "number", header: "Vehicle number", render: (vehicle) => <strong>{vehicle.vehicleNumber}</strong> },
+          { key: "number", header: "Veh. number", render: (vehicle) => <strong>{vehicle.vehicleNumber}</strong> },
           { key: "type", header: "Type", render: (vehicle) => vehicle.type },
+          { key: "make", header: "Maker", render: (vehicle) => vehicle.make ?? "N/A" },
           {
-            key: "owner",
-            header: "Registration owner",
-            render: (vehicle) => vehicle.ownerName ? `${vehicle.ownerName} (${formatCnic(vehicle.cnic)})` : "N/A",
+            key: "makerName",
+            header: "Maker name",
+            render: (vehicle) => vehicle.makerName ?? "N/A",
+          },
+          { key: "cc", header: "CC", render: (vehicle) => vehicle.horsePowerCc ?? "N/A" },
+          { key: "fuelType", header: "Fuel type", render: (vehicle) => vehicle.fuelType ?? "N/A" },
+          {
+            key: "assignedBilty",
+            header: "Assigned bilty number",
+            render: (vehicle) => getLatestActiveBilty(vehicle)?.biltyNumber ?? "N/A",
           },
           {
-            key: "driver",
-            header: "Assigned driver",
-            render: (vehicle) => vehicle.driver?.name ?? "Unassigned",
+            key: "available",
+            header: "Available",
+            render: (vehicle) => getLatestActiveBilty(vehicle) ? "Not available" : "Available",
+          },
+          {
+            key: "status",
+            header: "Status",
+            render: (vehicle) => (
+              <span title={vehicle.ready === "no" ? vehicle.remarks || undefined : undefined}>
+                {formatReadyStatus(vehicle.ready)}
+              </span>
+            ),
           },
           {
             key: "actions",
@@ -125,13 +165,13 @@ export function VehiclesPageClient() {
                 <Link href={`/vehicles/${vehicle.id}`} className="font-medium text-[var(--color-primary)]">
                   Edit
                 </Link>
-                <button
+                {/* <button
                   type="button"
                   className="font-medium text-slate-700"
                   onClick={() => setSelectedVehicle(vehicle)}
                 >
                   Assign driver
-                </button>
+                </button> */}
                 <button
                   type="button"
                   className="font-medium text-rose-600"
