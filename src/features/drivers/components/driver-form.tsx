@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, type DefaultValues } from "react-hook-form";
 
 import { DateInput } from "@/components/forms/date-input";
+import { handleEnterKeyAsNextField } from "@/components/forms/form-keyboard";
 import { FormField } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,11 @@ import { driverSchema, type DriverFormValues } from "@/features/drivers/schemas/
 import {
   approvedVehicleTypeOptions,
   bloodGroupOptions,
+  driverStatusOptions,
   emergencyRelationOptions,
   genderOptions,
+  licensingAuthorityOptions,
+  pakistanProvinceCityOptions,
 } from "@/features/drivers/utils/driver-form-mappers";
 import { cn } from "@/lib/utils/cn";
 import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
@@ -203,9 +207,9 @@ function ApprovedVehicleTypesField({
   error,
   onToggle,
 }: {
-  values: string[];
+  values: DriverFormValues["approvedVehicleTypes"];
   error?: string;
-  onToggle: (value: string) => void;
+  onToggle: (value: DriverFormValues["approvedVehicleTypes"][number]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -231,7 +235,6 @@ function ApprovedVehicleTypesField({
       label="Approved vehicle types"
       htmlFor="approvedVehicleTypes-trigger"
       error={error}
-      hint="Select one or more vehicle types from the dropdown."
       required
     >
       <div ref={containerRef} className="relative">
@@ -299,14 +302,14 @@ function HeightField({
   return (
     <FormField label="Height" htmlFor="heightFeet" error={error} required>
       <div className="grid grid-cols-2 gap-3">
-        <HeightSelect
+        <DownwardSelect
           id="heightFeet"
           placeholder="Ft"
           value={feet}
           options={heightFeetOptions.map((option) => ({ value: option, label: `${option} ft` }))}
           onChange={handleFeetChange}
         />
-        <HeightSelect
+        <DownwardSelect
           id="heightInches"
           placeholder="Inches"
           value={inches}
@@ -319,7 +322,7 @@ function HeightField({
   );
 }
 
-function HeightSelect({
+function DownwardSelect({
   id,
   value,
   placeholder,
@@ -330,7 +333,7 @@ function HeightSelect({
   id: string;
   value: string;
   placeholder: string;
-  options: Array<{ value: string; label: string }>;
+  options: ReadonlyArray<{ value: string; label: string }>;
   disabled?: boolean;
   onChange: (value: string) => void;
 }) {
@@ -363,7 +366,7 @@ function HeightSelect({
         onClick={() => setOpen((current) => !current)}
       >
         <span>{selectedLabel || placeholder}</span>
-        <span className="text-xs text-slate-500">▾</span>
+        <span className="text-xs text-slate-500">v</span>
       </button>
       {open ? (
         <div className="absolute left-0 right-0 top-[calc(100%+0.25rem)] z-30 max-h-60 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-white p-1 shadow-xl">
@@ -405,6 +408,8 @@ function getDriverFormDefaults(defaultValues?: Partial<DriverFormValues>): Defau
     idExpiryDate: defaultValues?.idExpiryDate ?? "",
     currentAddress: defaultValues?.currentAddress ?? "",
     permanentAddress: defaultValues?.permanentAddress ?? "",
+    city: defaultValues?.city ?? "",
+    province: defaultValues?.province ?? "",
     emergencyContactNumber: formatPakPhoneNumber(defaultValues?.emergencyContactNumber),
     emergencyRelation: defaultValues?.emergencyRelation,
     emergencyContactName: defaultValues?.emergencyContactName ?? "",
@@ -416,6 +421,10 @@ function getDriverFormDefaults(defaultValues?: Partial<DriverFormValues>): Defau
     licenseExpiryDate: defaultValues?.licenseExpiryDate ?? "",
     licensingAuthority: defaultValues?.licensingAuthority ?? "",
     approvedVehicleTypes: defaultValues?.approvedVehicleTypes ?? [],
+    companyCode: defaultValues?.companyCode ?? "",
+    employeeCode: defaultValues?.employeeCode ?? "",
+    status: defaultValues?.status ?? "active",
+    remarks: defaultValues?.remarks ?? "",
   };
 }
 
@@ -446,9 +455,14 @@ export function DriverForm({
   const watchedLicenseFrontImage = useWatch({ control: form.control, name: "licenseFrontImage" }) ?? "";
   const watchedLicenseBackImage = useWatch({ control: form.control, name: "licenseBackImage" }) ?? "";
   const watchedHeight = useWatch({ control: form.control, name: "height" }) ?? "";
+  const watchedLicensingAuthority = useWatch({ control: form.control, name: "licensingAuthority" }) ?? "";
+  const watchedProvince = useWatch({ control: form.control, name: "province" }) ?? "";
+  const watchedStatus = useWatch({ control: form.control, name: "status" }) ?? "active";
   const watchedApprovedVehicleTypes = useWatch({ control: form.control, name: "approvedVehicleTypes" }) ?? [];
+  const cityOptions = pakistanProvinceCityOptions.find((option) => option.province === watchedProvince)?.cities ?? [];
+  const showRemarks = watchedStatus === "terminated" || watchedStatus === "suspended";
 
-  function handleVehicleTypeToggle(value: string) {
+  function handleVehicleTypeToggle(value: DriverFormValues["approvedVehicleTypes"][number]) {
     const nextValues = watchedApprovedVehicleTypes.includes(value)
       ? watchedApprovedVehicleTypes.filter((item) => item !== value)
       : [...watchedApprovedVehicleTypes, value];
@@ -459,8 +473,19 @@ export function DriverForm({
     });
   }
 
+  function handleProvinceChange(value: string) {
+    form.setValue("province", value, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    form.setValue("city", "", {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  }
+
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+    <form className="space-y-4" onKeyDown={handleEnterKeyAsNextField} onSubmit={form.handleSubmit(onSubmit)}>
       <div className="space-y-4">
         <div>
           <h2 className="text-base font-semibold text-slate-950">Personal Details</h2>
@@ -517,7 +542,7 @@ export function DriverForm({
             <Input
               id="phoneNumber"
               inputMode="numeric"
-              maxLength={11}
+              maxLength={12}
               placeholder="03XXXXXXXXX"
               {...form.register("phoneNumber", {
                 onChange: (event) => {
@@ -529,6 +554,20 @@ export function DriverForm({
               })}
             />
           </FormField>
+          <FormField label="Status" htmlFor="status" error={form.formState.errors.status?.message}>
+            <Select id="status" {...form.register("status")}>
+              {driverStatusOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          {showRemarks ? (
+            <FormField label="Remarks" htmlFor="remarks" error={form.formState.errors.remarks?.message} required>
+              <Input id="remarks" {...form.register("remarks")} />
+            </FormField>
+          ) : null}
           <div className={cn("md:col-span-2 lg:col-span-3", imageGridClassName)}>
             <ImageUploadField
               id="idCardFrontImage"
@@ -584,6 +623,32 @@ export function DriverForm({
           <FormField label="ID expiry date" htmlFor="idExpiryDate" error={form.formState.errors.idExpiryDate?.message} required>
             <DateInput id="idExpiryDate" type="date" {...form.register("idExpiryDate")} />
           </FormField>
+          <FormField label="Province" htmlFor="province" error={form.formState.errors.province?.message} required>
+            <Select
+              id="province"
+              value={watchedProvince}
+              {...form.register("province", {
+                onChange: (event) => handleProvinceChange(event.target.value),
+              })}
+            >
+              <option value="">Select province</option>
+              {pakistanProvinceCityOptions.map((option) => (
+                <option key={option.province} value={option.province}>
+                  {option.province}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="City" htmlFor="city" error={form.formState.errors.city?.message} required>
+            <Select id="city" {...form.register("city")} disabled={!watchedProvince}>
+              <option value="">Select city</option>
+              {cityOptions.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </Select>
+          </FormField>
           <FormField
             label="Current address"
             htmlFor="currentAddress"
@@ -609,7 +674,7 @@ export function DriverForm({
             <Input
               id="emergencyContactNumber"
               inputMode="numeric"
-              maxLength={11}
+              maxLength={12}
               placeholder="03XXXXXXXXX"
               {...form.register("emergencyContactNumber", {
                 onChange: (event) => {
@@ -685,6 +750,12 @@ export function DriverForm({
           >
             <Input id="licenseNumber" {...form.register("licenseNumber")} />
           </FormField>
+          <FormField label="Company code" htmlFor="companyCode" error={form.formState.errors.companyCode?.message}>
+            <Input id="companyCode" {...form.register("companyCode")} />
+          </FormField>
+          <FormField label="Employee code" htmlFor="employeeCode" error={form.formState.errors.employeeCode?.message}>
+            <Input id="employeeCode" {...form.register("employeeCode")} />
+          </FormField>
           <FormField label="Name" htmlFor="licenseNameMirror">
             <Input id="licenseNameMirror" value={watchedName} disabled readOnly />
           </FormField>
@@ -737,7 +808,19 @@ export function DriverForm({
             error={form.formState.errors.licensingAuthority?.message}
             required
           >
-            <Input id="licensingAuthority" {...form.register("licensingAuthority")} />
+            <input type="hidden" {...form.register("licensingAuthority")} />
+            <DownwardSelect
+              id="licensingAuthority"
+              placeholder="Select licensing authority"
+              value={watchedLicensingAuthority}
+              options={licensingAuthorityOptions.map((option) => ({ value: option, label: option }))}
+              onChange={(value) =>
+                form.setValue("licensingAuthority", value, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+            />
           </FormField>
           <ApprovedVehicleTypesField
             values={watchedApprovedVehicleTypes}

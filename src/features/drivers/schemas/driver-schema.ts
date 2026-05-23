@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { stripPakPhoneNumber } from "@/lib/utils/format";
+
 const emergencyRelationValues = [
   "FATHER",
   "MOTHER",
@@ -12,6 +14,15 @@ const emergencyRelationValues = [
   "OTHER",
 ] as const;
 const bloodGroupValues = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
+const driverStatusValues = ["active", "inactive", "terminated", "suspended"] as const;
+const approvedVehicleTypeValues = ["Motorcycle", "Motor Car / Jeep", "LTV", "HTV", "PSV"] as const;
+const approvedVehicleTypeMinimumAges: Partial<Record<(typeof approvedVehicleTypeValues)[number], number>> = {
+  Motorcycle: 18,
+  "Motor Car / Jeep": 18,
+  LTV: 21,
+  HTV: 22,
+  PSV: 22,
+};
 
 function isValidDateInput(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime());
@@ -23,6 +34,11 @@ function isOnOrBeforeToday(value: string) {
   const inputDate = new Date(`${value}T00:00:00.000Z`).getTime();
 
   return inputDate <= todayUtc;
+}
+
+function getTodayDateInput() {
+  const today = new Date();
+  return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())).toISOString().slice(0, 10);
 }
 
 function addYearsToDateInput(value: string, years: number) {
@@ -40,14 +56,20 @@ export const driverSchema = z.object({
     .trim()
     .regex(/^\d{5}-\d{7}-\d$/, "CNIC must be in 12345-1234567-1 format.")
     .refine((value) => value.replace(/\D/g, "").length === 13, "CNIC must contain exactly 13 digits."),
-  phoneNumber: z.string().regex(/^03\d{9}$/, "Phone number must start with 03 and contain 11 digits."),
+  phoneNumber: z
+    .string()
+    .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
   licenseNumber: z.string().trim().min(1, "License number is required."),
   idCardFrontImage: z.string().trim().min(1, "ID card front image is required."),
   idCardBackImage: z.string().trim().min(1, "ID card back image is required."),
   latestPicture: z.string().trim().min(1, "Latest picture is required."),
   gender: z.enum(["MALE", "FEMALE", "OTHER"], { message: "Gender is required." }),
   // relationType: z.enum(relationTypeValues, { message: "Relation type is required." }),
-  dateOfBirth: z.string().trim().refine(isValidDateInput, "Date of birth is required."),
+  dateOfBirth: z
+    .string()
+    .trim()
+    .refine(isValidDateInput, "Date of birth is required.")
+    .refine(isOnOrBeforeToday, "Date of birth cannot be later than today."),
   idIssueDate: z
     .string()
     .trim()
@@ -56,7 +78,13 @@ export const driverSchema = z.object({
   idExpiryDate: z.string().trim().refine(isValidDateInput, "ID expiry date is required."),
   currentAddress: z.string().trim().min(1, "Current address is required."),
   permanentAddress: z.string().trim().min(1, "Permanent address is required."),
-  emergencyContactNumber: z.string().trim().min(1, "Emergency contact number is required."),
+  city: z.string().trim().min(1, "City is required."),
+  province: z.string().trim().min(1, "Province is required."),
+  emergencyContactNumber: z
+    .string()
+    .trim()
+    .min(1, "Emergency contact number is required.")
+    .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Emergency contact number must start with 03 and contain 11 digits."),
   emergencyRelation: z.enum(emergencyRelationValues, { message: "Emergency relation is required." }),
   emergencyContactName: z.string().trim().min(1, "Emergency contact name is required."),
   licenseFrontImage: z.string().trim().min(1, "License front image is required."),
@@ -74,7 +102,11 @@ export const driverSchema = z.object({
     .refine(isOnOrBeforeToday, "License issue date cannot be later than today."),
   licenseExpiryDate: z.string().trim().refine(isValidDateInput, "License expiry date is required."),
   licensingAuthority: z.string().trim().min(1, "Licensing authority is required."),
-  approvedVehicleTypes: z.array(z.string().trim().min(1)).min(1, "Select at least one approved vehicle type."),
+  approvedVehicleTypes: z.array(z.enum(approvedVehicleTypeValues)).min(1, "Select at least one approved vehicle type."),
+  companyCode: z.string().trim(),
+  employeeCode: z.string().trim(),
+  status: z.enum(driverStatusValues, { message: "Status is required." }),
+  remarks: z.string().trim(),
 }).superRefine((values, context) => {
   if (isValidDateInput(values.idIssueDate) && isValidDateInput(values.idExpiryDate) && values.idIssueDate > values.idExpiryDate) {
     context.addIssue({
@@ -142,6 +174,28 @@ export const driverSchema = z.object({
       path: ["licenseExpiryDate"],
       message: "License expiry date cannot be earlier than date of birth.",
     });
+  }
+
+  if ((values.status === "terminated" || values.status === "suspended") && !values.remarks.trim()) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["remarks"],
+      message: "Remarks are required for suspended or terminated drivers.",
+    });
+  }
+
+  if (isValidDateInput(values.dateOfBirth) && isOnOrBeforeToday(values.dateOfBirth)) {
+    const selectedMinimumAge = values.approvedVehicleTypes.reduce((minimumAge, vehicleType) => {
+      return Math.max(minimumAge, approvedVehicleTypeMinimumAges[vehicleType] ?? 0);
+    }, 0);
+
+    if (selectedMinimumAge > 0 && addYearsToDateInput(values.dateOfBirth, selectedMinimumAge) > getTodayDateInput()) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["approvedVehicleTypes"],
+        message: `Driver must be at least ${selectedMinimumAge} years old for the selected approved vehicle type.`,
+      });
+    }
   }
 });
 

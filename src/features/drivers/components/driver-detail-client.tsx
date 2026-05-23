@@ -137,7 +137,7 @@ export function DriverDetailClient({ driverId }: { driverId: string }) {
             <Detail label="ID expiry date" value={formatDate(driver.idExpiryDate)} />
             <Detail label="Current address" value={driver.currentAddress ?? "N/A"} />
             <Detail label="Permanent address" value={driver.permanentAddress ?? "N/A"} />
-            <Detail label="Emergency contact number" value={driver.emergencyContactNumber ?? "N/A"} />
+            <Detail label="Emergency contact number" value={formatPakPhoneNumber(driver.emergencyContactNumber) || "N/A"} />
             <Detail label="Emergency relation" value={driver.emergencyRelation ? formatStatusLabel(driver.emergencyRelation) : "N/A"} />
             <Detail label="Emergency contact name" value={driver.emergencyContactName ?? "N/A"} />
             <Detail label="Created at" value={formatDate(driver.createdAt)} />
