@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch, type DefaultValues } from "react-hook-form";
 
 import { DateInput } from "@/components/forms/date-input";
+import { handleEnterKeyAsNextField } from "@/components/forms/form-keyboard";
 import { FormField } from "@/components/forms/form-field";
 import { SearchableSelect } from "@/components/forms/searchable-select";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -253,7 +254,7 @@ export function VehicleForm({
   }, [form, watchedTaxPaidLifetime]);
 
   return (
-    <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+    <form className="space-y-4" onKeyDown={handleEnterKeyAsNextField} onSubmit={form.handleSubmit(onSubmit)}>
       <div className="space-y-4">
         <div>
           <h2 className="text-base font-semibold text-slate-950">Vehicle Details</h2>

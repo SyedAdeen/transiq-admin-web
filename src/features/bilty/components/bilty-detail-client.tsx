@@ -25,7 +25,7 @@ import {
   getBiltyCompanyName,
 } from "@/features/bilty/utils/bilty-form";
 import { getErrorMessage } from "@/lib/utils/errors";
-import { formatDate } from "@/lib/utils/format";
+import { formatDate, formatPakPhoneNumber } from "@/lib/utils/format";
 import { useToastError } from "@/hooks/use-toast-error";
 
 const statusOptions = ["CREATED", "IN_TRANSIT", "DELIVERED", "CANCELLED"];
@@ -147,7 +147,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
               { label: "Vehicle Number", value: bilty.vehicle?.vehicleNumber ?? "N/A" },
               { label: "Vehicle Type", value: bilty.vehicle?.type ?? "N/A" },
               { label: "Driver Name", value: bilty.driver?.name ?? "N/A" },
-              { label: "Driver Mobile", value: bilty.driver?.phoneNumber ?? "N/A" },
+              { label: "Driver Mobile", value: formatPakPhoneNumber(bilty.driver?.phoneNumber) || "N/A" },
               { label: "Driver License", value: bilty.driver?.licenseNumber ?? "N/A" },
             ]}
           />
@@ -164,9 +164,9 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             title="Sender / Receiver"
             items={[
               { label: "Sender Name", value: bilty.senderName ?? "N/A" },
-              { label: "Sender Phone", value: bilty.senderPhoneNumber ?? "N/A" },
+              { label: "Sender Phone", value: formatPakPhoneNumber(bilty.senderPhoneNumber) || "N/A" },
               { label: "Receiver Name", value: bilty.receiverName ?? "N/A" },
-              { label: "Receiver Phone", value: bilty.receiverPhoneNumber ?? "N/A" },
+              { label: "Receiver Phone", value: formatPakPhoneNumber(bilty.receiverPhoneNumber) || "N/A" },
             ]}
           />
           <DetailSection

@@ -4,9 +4,10 @@ import type {
   DriverEmergencyRelation,
   DriverGender,
   DriverPayload,
+  DriverStatus,
 } from "@/features/drivers/types";
 import type { DriverFormValues } from "@/features/drivers/schemas/driver-schema";
-import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
+import { formatCnic, formatPakPhoneNumber, stripPakPhoneNumber } from "@/lib/utils/format";
 
 export const genderOptions: ReadonlyArray<{ value: DriverGender; label: string }> = [
   { value: "MALE", label: "Male" },
@@ -38,12 +39,100 @@ export const bloodGroupOptions = [
 ] as const;
 
 export const approvedVehicleTypeOptions = [
-  { value: "Truck", label: "Truck" },
-  { value: "Trailer", label: "Trailer" },
-  { value: "Container", label: "Container" },
-  { value: "Pickup", label: "Pickup" },
-  { value: "Van", label: "Van" },
-  { value: "Tanker", label: "Tanker" },
+  { value: "Motorcycle", label: "Motorcycle" },
+  { value: "Motor Car / Jeep", label: "Motor Car / Jeep" },
+  { value: "LTV", label: "LTV" },
+  { value: "HTV", label: "HTV" },
+  { value: "PSV", label: "PSV" },
+] as const;
+
+type ApprovedVehicleTypeOption = (typeof approvedVehicleTypeOptions)[number]["value"];
+
+function isApprovedVehicleTypeOption(value: string): value is ApprovedVehicleTypeOption {
+  return approvedVehicleTypeOptions.some((option) => option.value === value);
+}
+
+export const licensingAuthorityOptions = [
+  "Punjab Traffic Police / DLIMS Punjab",
+  "Sindh Police / Driving License Sindh",
+  "Khyber Pakhtunkhwa Traffic Police",
+  "Balochistan Traffic Police",
+  "Islamabad Traffic Police / ICT Police",
+  "National Highways & Motorway Police",
+  "Gilgit-Baltistan Police",
+  "AJK Police",
+  "Other",
+] as const;
+
+export const driverStatusOptions: ReadonlyArray<{ value: DriverStatus; label: string }> = [
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+  { value: "suspended", label: "Suspended" },
+  { value: "terminated", label: "Terminated" },
+];
+
+export const pakistanProvinceCityOptions = [
+  {
+    province: "Punjab",
+    cities: [
+      "Lahore",
+      "Faisalabad",
+      "Rawalpindi",
+      "Multan",
+      "Gujranwala",
+      "Sialkot",
+      "Bahawalpur",
+      "Sargodha",
+      "Sheikhupura",
+      "Rahim Yar Khan",
+    ],
+  },
+  {
+    province: "Sindh",
+    cities: [
+      "Karachi",
+      "Hyderabad",
+      "Sukkur",
+      "Larkana",
+      "Nawabshah",
+      "Mirpur Khas",
+      "Jacobabad",
+      "Shikarpur",
+      "Thatta",
+      "Dadu",
+    ],
+  },
+  {
+    province: "Khyber Pakhtunkhwa",
+    cities: [
+      "Peshawar",
+      "Mardan",
+      "Abbottabad",
+      "Mingora",
+      "Kohat",
+      "Dera Ismail Khan",
+      "Bannu",
+      "Swabi",
+      "Nowshera",
+      "Mansehra",
+    ],
+  },
+  {
+    province: "Balochistan",
+    cities: ["Quetta", "Gwadar", "Turbat", "Khuzdar", "Chaman", "Sibi", "Zhob", "Loralai", "Hub", "Kalat"],
+  },
+  {
+    province: "Islamabad Capital Territory",
+    cities: ["Islamabad"],
+  },
+  {
+    province: "Gilgit-Baltistan",
+    cities: ["Gilgit", "Skardu", "Hunza", "Chilas", "Ghizer", "Astore", "Ghanche", "Shigar"],
+  },
+  {
+    province: "Azad Jammu and Kashmir",
+    cities: ["Muzaffarabad", "Mirpur", "Kotli", "Bhimber", "Rawalakot", "Bagh", "Neelum", "Hattian Bala"],
+  },
 ] as const;
 
 const bloodGroupToApiMap: Record<(typeof bloodGroupOptions)[number]["value"], DriverBloodGroup> = {
@@ -104,6 +193,11 @@ function normalizeHeightValue(value?: string | null) {
   return `${feet}.${Number(inches || "0")}`;
 }
 
+function optionalNullableString(value?: string | null) {
+  const trimmed = value?.trim();
+  return trimmed || null;
+}
+
 export function mapDriverToFormValues(driver?: Driver): Partial<DriverFormValues> | undefined {
   if (!driver) {
     return undefined;
@@ -124,7 +218,9 @@ export function mapDriverToFormValues(driver?: Driver): Partial<DriverFormValues
     idExpiryDate: toDateInputValue(driver.idExpiryDate),
     currentAddress: driver.currentAddress ?? "",
     permanentAddress: driver.permanentAddress ?? "",
-    emergencyContactNumber: driver.emergencyContactNumber ?? "",
+    city: driver.city ?? "",
+    province: driver.province ?? "",
+    emergencyContactNumber: formatPakPhoneNumber(driver.emergencyContactNumber),
     emergencyRelation: driver.emergencyRelation ?? undefined,
     emergencyContactName: driver.emergencyContactName ?? "",
     licenseFrontImage: driver.licenseFrontImage ?? "",
@@ -134,7 +230,11 @@ export function mapDriverToFormValues(driver?: Driver): Partial<DriverFormValues
     licenseIssueDate: toDateInputValue(driver.licenseIssueDate),
     licenseExpiryDate: toDateInputValue(driver.licenseExpiryDate),
     licensingAuthority: driver.licensingAuthority ?? "",
-    approvedVehicleTypes: driver.approvedVehicleTypes ?? [],
+    approvedVehicleTypes: (driver.approvedVehicleTypes ?? []).filter(isApprovedVehicleTypeOption),
+    companyCode: driver.companyCode ?? "",
+    employeeCode: driver.employeeCode ?? "",
+    status: driver.status ?? "active",
+    remarks: driver.remarks ?? "",
   };
 }
 
@@ -142,14 +242,20 @@ export function mapDriverFormValuesToPayload(values: DriverFormValues): DriverPa
   return {
     ...values,
     cnic: values.cnic.replace(/\D/g, ""),
+    phoneNumber: stripPakPhoneNumber(values.phoneNumber),
     dateOfBirth: toIsoDateString(values.dateOfBirth),
     idIssueDate: toIsoDateString(values.idIssueDate),
     idExpiryDate: toIsoDateString(values.idExpiryDate),
     emergencyRelation: values.emergencyRelation,
+    emergencyContactNumber: stripPakPhoneNumber(values.emergencyContactNumber),
     bloodGroup: bloodGroupToApiMap[values.bloodGroup],
     height: normalizeHeightValue(values.height),
     licenseIssueDate: toIsoDateString(values.licenseIssueDate),
     licenseExpiryDate: toIsoDateString(values.licenseExpiryDate),
     approvedVehicleTypes: values.approvedVehicleTypes.map((value) => value.toString()),
+    companyCode: optionalNullableString(values.companyCode),
+    employeeCode: optionalNullableString(values.employeeCode),
+    status: values.status || "active",
+    remarks: values.status === "terminated" || values.status === "suspended" ? optionalNullableString(values.remarks) : null,
   };
 }

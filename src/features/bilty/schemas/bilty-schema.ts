@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { stripPakPhoneNumber } from "@/lib/utils/format";
+
 const currencyValues = ["PKR", "USD", "EUR"] as const;
 const factorValues = ["KG", "TON", "LITRE", "PIECE", "BAG", "BOX"] as const;
 
@@ -41,9 +43,15 @@ export const biltySchema = z.object({
   destination: z.string().trim().min(1, "Destination is required."),
   route: z.string().trim(),
   senderName: z.string().trim().min(1, "Sender name is required."),
-  senderPhoneNumber: z.string().trim().regex(/^03\d{9}$/, "Phone number must start with 03 and contain 11 digits."),
+  senderPhoneNumber: z
+    .string()
+    .trim()
+    .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
   receiverName: z.string().trim().min(1, "Receiver name is required."),
-  receiverPhoneNumber: z.string().trim().regex(/^03\d{9}$/, "Phone number must start with 03 and contain 11 digits."),
+  receiverPhoneNumber: z
+    .string()
+    .trim()
+    .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
   serialNumber: z.string().trim().refine((value) => !value || /^\d+$/.test(value), "Only numbers are allowed."),
   particular: z.string().trim(),
   factor: z

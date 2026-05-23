@@ -55,16 +55,20 @@ export function formatPakPhoneNumber(value?: string | null) {
   }
 
   if (digits.startsWith("03")) {
-    return digits;
+    return [digits.slice(0, 4), digits.slice(4)].filter(Boolean).join(" ");
   }
 
   if (digits.startsWith("0")) {
-    return `03${digits.slice(1)}`.slice(0, 11);
+    return formatPakPhoneNumber(`03${digits.slice(1)}`);
   }
 
   if (digits.startsWith("3")) {
-    return `0${digits}`.slice(0, 11);
+    return formatPakPhoneNumber(`0${digits}`);
   }
 
-  return `03${digits}`.slice(0, 11);
+  return formatPakPhoneNumber(`03${digits}`);
+}
+
+export function stripPakPhoneNumber(value?: string | null) {
+  return (value ?? "").replace(/\D/g, "").slice(0, 11);
 }

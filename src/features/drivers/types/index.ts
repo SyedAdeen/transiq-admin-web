@@ -23,6 +23,8 @@ export type DriverBloodGroup =
   | "O_POS"
   | "O_NEG";
 
+export type DriverStatus = "active" | "inactive" | "terminated" | "suspended";
+
 export type Driver = {
   id: string;
   name: string;
@@ -40,6 +42,8 @@ export type Driver = {
   idExpiryDate?: string;
   currentAddress?: string;
   permanentAddress?: string;
+  city?: string;
+  province?: string;
   emergencyContactNumber?: string;
   emergencyRelation?: DriverEmergencyRelation;
   emergencyContactName?: string;
@@ -51,6 +55,10 @@ export type Driver = {
   licenseExpiryDate?: string;
   licensingAuthority?: string;
   approvedVehicleTypes?: string[];
+  companyCode?: string | null;
+  employeeCode?: string | null;
+  status?: DriverStatus;
+  remarks?: string | null;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -70,6 +78,8 @@ export type DriverPayload = {
   idExpiryDate: string;
   currentAddress: string;
   permanentAddress: string;
+  city: string;
+  province: string;
   emergencyContactNumber: string;
   emergencyRelation: DriverEmergencyRelation;
   emergencyContactName: string;
@@ -81,4 +91,8 @@ export type DriverPayload = {
   licenseExpiryDate: string;
   licensingAuthority: string;
   approvedVehicleTypes: string[];
+  companyCode?: string | null;
+  employeeCode?: string | null;
+  status?: DriverStatus;
+  remarks?: string | null;
 };

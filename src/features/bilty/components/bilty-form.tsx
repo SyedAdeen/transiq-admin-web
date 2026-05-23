@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
 import { DateInput } from "@/components/forms/date-input";
+import { handleEnterKeyAsNextField } from "@/components/forms/form-keyboard";
 import { FormField } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Input } from "@/components/ui/input";
@@ -118,7 +119,7 @@ export function BiltyForm({
   const submitForm = form.handleSubmit((values) => onSubmit(values, selectedTransportType));
 
   return (
-    <form className="space-y-4" onSubmit={submitForm}>
+    <form className="space-y-4" onKeyDown={handleEnterKeyAsNextField} onSubmit={submitForm}>
       <div className="space-y-4">
         <div>
           <h2 className="text-base font-semibold text-slate-950">Header</h2>
@@ -171,7 +172,7 @@ export function BiltyForm({
             <Input id="driverNameMirror" value={selectedDriver?.name ?? ""} disabled readOnly />
           </FormField>
           <FormField label="Driver Mobile" htmlFor="driverPhoneMirror">
-            <Input id="driverPhoneMirror" value={selectedDriver?.phoneNumber ?? ""} disabled readOnly />
+            <Input id="driverPhoneMirror" value={formatPakPhoneNumber(selectedDriver?.phoneNumber)} disabled readOnly />
           </FormField>
           <FormField label="Driver License" htmlFor="driverLicenseMirror">
             <Input id="driverLicenseMirror" value={selectedDriver?.licenseNumber ?? ""} disabled readOnly />
@@ -476,7 +477,7 @@ export function BiltyForm({
             <Input
               id="senderPhoneNumber"
               inputMode="numeric"
-              maxLength={11}
+              maxLength={12}
               placeholder="03XXXXXXXXX"
               {...form.register("senderPhoneNumber", {
                 onChange: (event) => {
@@ -501,7 +502,7 @@ export function BiltyForm({
             <Input
               id="receiverPhoneNumber"
               inputMode="numeric"
-              maxLength={11}
+              maxLength={12}
               placeholder="03XXXXXXXXX"
               {...form.register("receiverPhoneNumber", {
                 onChange: (event) => {

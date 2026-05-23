@@ -19,6 +19,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 
+function formatDriverStatus(status?: Driver["status"]) {
+  if (!status) {
+    return "N/A";
+  }
+
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 export function DriversPageClient() {
   const [search, setSearch] = useState("");
   const driversQuery = useDriversQuery();
@@ -35,7 +43,15 @@ export function DriversPageClient() {
     }
 
     return (driversQuery.data ?? []).filter((driver) =>
-      [driver.name, driver.fatherName, driver.cnic, driver.phoneNumber, driver.licenseNumber]
+      [
+        driver.name,
+        driver.cnic,
+        driver.phoneNumber,
+        driver.licenseNumber,
+        driver.employeeCode,
+        driver.status,
+        ...(driver.approvedVehicleTypes ?? []),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(needle),
@@ -100,10 +116,24 @@ export function DriversPageClient() {
         }
         columns={[
           { key: "name", header: "Name", render: (driver) => <strong>{driver.name}</strong> },
-          { key: "fatherName", header: "Father name", render: (driver) => driver.fatherName },
           { key: "cnic", header: "CNIC", render: (driver) => formatCnic(driver.cnic) },
           { key: "phone", header: "Phone number", render: (driver) => formatPakPhoneNumber(driver.phoneNumber) },
           { key: "license", header: "License number", render: (driver) => driver.licenseNumber },
+          { key: "employeeCode", header: "Emp code", render: (driver) => driver.employeeCode || "N/A" },
+          {
+            key: "approvedVehicleTypes",
+            header: "Approved vehicle types",
+            render: (driver) => driver.approvedVehicleTypes?.length ? driver.approvedVehicleTypes.join(", ") : "N/A",
+          },
+          {
+            key: "status",
+            header: "Status",
+            render: (driver) => (
+              <span title={driver.remarks || undefined}>
+                {formatDriverStatus(driver.status)}
+              </span>
+            ),
+          },
           {
             key: "actions",
             header: "Actions",

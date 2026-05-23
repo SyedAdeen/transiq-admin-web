@@ -2,6 +2,7 @@ import type { DefaultValues } from "react-hook-form";
 
 import type { Bilty, BiltyCurrency, BiltyTransportDetailsPayload, CreateBiltyPayload } from "@/features/bilty/types";
 import type { BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
+import { formatPakPhoneNumber, stripPakPhoneNumber } from "@/lib/utils/format";
 
 export const biltyCurrencyOptions: Array<{ label: BiltyCurrency; value: BiltyCurrency }> = [
   { label: "PKR", value: "PKR" },
@@ -303,9 +304,9 @@ export function getBiltyFormDefaults(defaultValues?: Partial<BiltyFormValues>): 
     destination: defaultValues?.destination ?? "",
     route: defaultValues?.route ?? "",
     senderName: defaultValues?.senderName ?? "",
-    senderPhoneNumber: defaultValues?.senderPhoneNumber ?? "",
+    senderPhoneNumber: formatPakPhoneNumber(defaultValues?.senderPhoneNumber),
     receiverName: defaultValues?.receiverName ?? "",
-    receiverPhoneNumber: defaultValues?.receiverPhoneNumber ?? "",
+    receiverPhoneNumber: formatPakPhoneNumber(defaultValues?.receiverPhoneNumber),
     serialNumber: defaultValues?.serialNumber ?? "",
     particular: defaultValues?.particular ?? "",
     factor: defaultValues?.factor ?? "",
@@ -381,9 +382,9 @@ export function mapBiltyToFormValues(bilty?: Bilty): Partial<BiltyFormValues> | 
     destination: bilty.destination,
     route: bilty.route,
     senderName: bilty.senderName,
-    senderPhoneNumber: bilty.senderPhoneNumber,
+    senderPhoneNumber: formatPakPhoneNumber(bilty.senderPhoneNumber),
     receiverName: bilty.receiverName,
-    receiverPhoneNumber: bilty.receiverPhoneNumber,
+    receiverPhoneNumber: formatPakPhoneNumber(bilty.receiverPhoneNumber),
     serialNumber: bilty.serialNumber,
     particular: bilty.particular,
     factor: bilty.factor,
@@ -455,9 +456,9 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
     destination: values.destination.trim(),
     route: values.route.trim() || undefined,
     senderName: values.senderName.trim(),
-    senderPhoneNumber: values.senderPhoneNumber.trim(),
+    senderPhoneNumber: stripPakPhoneNumber(values.senderPhoneNumber),
     receiverName: values.receiverName.trim(),
-    receiverPhoneNumber: values.receiverPhoneNumber.trim(),
+    receiverPhoneNumber: stripPakPhoneNumber(values.receiverPhoneNumber),
     serialNumber: values.serialNumber.trim() || undefined,
     particular: values.particular.trim() || undefined,
     factor: values.factor.trim() || undefined,
