@@ -25,19 +25,24 @@ const registrationCardImage = (label: string) =>
     `${label} is required.`,
   );
 
+const cnicSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{5}-\d{7}-\d$/, "CNIC must be in 12345-1234567-1 format.")
+  .refine((value) => value.replace(/\D/g, "").length === 13, "CNIC must contain exactly 13 digits.");
+
 export const vehicleSchema = z.object({
   vehicleNumber: z.string().trim().min(1, "Vehicle number is required."),
   type: z.string().trim().min(1, "Vehicle type is required."),
-  driverId: z.string().optional(),
+  ready: z.enum(["yes", "no"], { message: "Ready to move is required." }),
+  remarks: z.string().trim(),
   registrationCardFront: registrationCardImage("Registration card front image"),
   registrationCardBack: registrationCardImage("Registration card back image"),
-  ownerName: requiredString("Owner name"),
-  fatherHusbandName: requiredString("Father/husband name"),
-  cnic: z
-    .string()
-    .trim()
-    .regex(/^\d{5}-\d{7}-\d$/, "CNIC must be in 12345-1234567-1 format.")
-    .refine((value) => value.replace(/\D/g, "").length === 13, "CNIC must contain exactly 13 digits."),
+  ownershipType: z.enum(["independent", "company"]),
+  companyName: z.string().trim(),
+  ownerName: z.string().trim(),
+  fatherHusbandName: z.string().trim(),
+  cnic: z.string().trim(),
   engineNumber: requiredString("Engine number"),
   chassisNumber: requiredString("Chassis number"),
   importPurchaseDate: requiredDate("Import/purchase date"),
@@ -46,13 +51,51 @@ export const vehicleSchema = z.object({
   seatingCapacity: requiredPositiveInteger("Seating capacity"),
   makerName: requiredString("Maker name").max(30, "Maker name must be 30 characters or fewer."),
   horsePowerCc: requiredPositiveInteger("Horse power/CC"),
-  bodyType: requiredString("Body type"),
   manufacturingYear: requiredPositiveInteger("Manufacturing year"),
   color: requiredString("Color"),
+  fuelType: z.enum(["Petrol", "Diesel", "CNG", "Electric"], { message: "Fuel type is required." }),
   fuelCapacity: requiredPositiveInteger("Fuel capacity"),
   taxPaidLifetime: z.boolean(),
   taxPaidUpTo: z.string().trim(),
 }).superRefine((values, context) => {
+  if (values.ownershipType === "company") {
+    if (!values.companyName) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["companyName"],
+        message: "Company name is required.",
+      });
+    }
+  } else {
+    if (!values.ownerName) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["ownerName"],
+        message: "Owner name is required.",
+      });
+    }
+
+    if (!values.fatherHusbandName) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fatherHusbandName"],
+        message: "Father/husband name is required.",
+      });
+    }
+
+    const cnicResult = cnicSchema.safeParse(values.cnic);
+
+    if (!cnicResult.success) {
+      for (const issue of cnicResult.error.issues) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["cnic"],
+          message: issue.message,
+        });
+      }
+    }
+  }
+
   if (!values.taxPaidLifetime && !isValidDateInput(values.taxPaidUpTo)) {
     context.addIssue({
       code: z.ZodIssueCode.custom,

@@ -13,20 +13,24 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { useDriversQuery } from "@/features/drivers/hooks";
 import { vehicleSchema, type VehicleFormValues } from "@/features/vehicles/schemas/vehicle-schema";
 import { vehicleBrandOptions, vehicleColorOptions } from "@/features/vehicles/utils/vehicle-options";
 import { cn } from "@/lib/utils/cn";
-import { getErrorMessage } from "@/lib/utils/errors";
 import { formatCnic } from "@/lib/utils/format";
 
 const VEHICLE_TYPE_OPTIONS = [
   { value: "Truck", label: "Truck" },
   { value: "Trailer", label: "Trailer" },
-  { value: "Container", label: "Container" },
   { value: "Pickup", label: "Pickup" },
   { value: "Van", label: "Van" },
   { value: "Tanker", label: "Tanker" },
+] as const;
+
+const FUEL_TYPE_OPTIONS = [
+  { value: "Petrol", label: "Petrol" },
+  { value: "Diesel", label: "Diesel" },
+  { value: "CNG", label: "CNG" },
+  { value: "Electric", label: "Electric" },
 ] as const;
 
 const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
@@ -72,9 +76,12 @@ function getVehicleFormDefaults(defaultValues?: Partial<VehicleFormValues>): Def
   return {
     vehicleNumber: defaultValues?.vehicleNumber ?? "",
     type: defaultValues?.type ?? "",
-    driverId: defaultValues?.driverId ?? "",
+    ready: defaultValues?.ready ?? "no",
+    remarks: defaultValues?.remarks ?? "",
     registrationCardFront: defaultValues?.registrationCardFront ?? "",
     registrationCardBack: defaultValues?.registrationCardBack ?? "",
+    ownershipType: defaultValues?.ownershipType ?? (defaultValues?.companyName ? "company" : "independent"),
+    companyName: defaultValues?.companyName ?? "",
     ownerName: defaultValues?.ownerName ?? "",
     fatherHusbandName: defaultValues?.fatherHusbandName ?? "",
     cnic: formatCnic(defaultValues?.cnic),
@@ -86,9 +93,9 @@ function getVehicleFormDefaults(defaultValues?: Partial<VehicleFormValues>): Def
     seatingCapacity: defaultValues?.seatingCapacity ?? "",
     makerName: defaultValues?.makerName ?? "",
     horsePowerCc: defaultValues?.horsePowerCc ?? "",
-    bodyType: defaultValues?.bodyType ?? "",
     manufacturingYear: defaultValues?.manufacturingYear ?? "",
     color: defaultValues?.color ?? "",
+    fuelType: defaultValues?.fuelType,
     fuelCapacity: defaultValues?.fuelCapacity ?? "",
     taxPaidUpTo: getInputDateValue(defaultValues?.taxPaidUpTo),
     taxPaidLifetime: defaultValues?.taxPaidLifetime ?? false,
@@ -220,7 +227,6 @@ export function VehicleForm({
   onSubmit: (values: VehicleFormValues) => Promise<void>;
   loading?: boolean;
 }) {
-  const driversQuery = useDriversQuery();
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(vehicleSchema),
     defaultValues: getVehicleFormDefaults(defaultValues),
@@ -233,8 +239,12 @@ export function VehicleForm({
   const watchedRegistrationCardFront = useWatch({ control: form.control, name: "registrationCardFront" });
   const watchedRegistrationCardBack = useWatch({ control: form.control, name: "registrationCardBack" });
   const watchedTaxPaidLifetime = useWatch({ control: form.control, name: "taxPaidLifetime" }) ?? false;
+  const watchedOwnershipType = useWatch({ control: form.control, name: "ownershipType" }) ?? "independent";
+  const watchedFuelType = useWatch({ control: form.control, name: "fuelType" }) ?? "";
+  const watchedReady = useWatch({ control: form.control, name: "ready" }) ?? "no";
   const makeOptions = getOptionsWithCurrent(vehicleBrandOptions, defaultValues?.make);
   const colorOptions = getOptionsWithCurrent(vehicleColorOptions, defaultValues?.color);
+  const fuelCapacityUnit = watchedFuelType === "Electric" ? "kWh" : watchedFuelType === "CNG" ? "kg" : "ltr";
 
   function registerDigitsOnlyField(name: "seatingCapacity" | "horsePowerCc" | "manufacturingYear" | "fuelCapacity") {
     return form.register(name, {
@@ -278,6 +288,17 @@ export function VehicleForm({
               ))}
             </Select>
           </FormField>
+          <FormField label="Ready to move" htmlFor="ready" error={form.formState.errors.ready?.message} required>
+            <Select id="ready" {...form.register("ready")}>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </Select>
+          </FormField>
+          {watchedReady === "no" ? (
+            <FormField label="Remarks" htmlFor="remarks" error={form.formState.errors.remarks?.message}>
+              <Input id="remarks" {...form.register("remarks")} />
+            </FormField>
+          ) : null}
           <FormField label="Make" htmlFor="make" error={form.formState.errors.make?.message} required>
             <Controller
               control={form.control}
@@ -297,9 +318,6 @@ export function VehicleForm({
           </FormField>
           <FormField label="Maker name" htmlFor="makerName" error={form.formState.errors.makerName?.message} required>
             <Input id="makerName" maxLength={30} {...form.register("makerName")} />
-          </FormField>
-          <FormField label="Body type" htmlFor="bodyType" error={form.formState.errors.bodyType?.message} required>
-            <Input id="bodyType" {...form.register("bodyType")} />
           </FormField>
           <FormField label="Color" htmlFor="color" error={form.formState.errors.color?.message} required>
             <Controller
@@ -343,7 +361,17 @@ export function VehicleForm({
               {...registerDigitsOnlyField("manufacturingYear")}
             />
           </FormField>
-          <FormField label="Fuel capacity (ltr)" htmlFor="fuelCapacity" error={form.formState.errors.fuelCapacity?.message} required>
+          <FormField label="Fuel type" htmlFor="fuelType" error={form.formState.errors.fuelType?.message} required>
+            <Select id="fuelType" {...form.register("fuelType")}>
+              <option value="">Select fuel type</option>
+              {FUEL_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label={`Fuel capacity (${fuelCapacityUnit})`} htmlFor="fuelCapacity" error={form.formState.errors.fuelCapacity?.message} required>
             <Input id="fuelCapacity" inputMode="numeric" pattern="[0-9]*" {...registerDigitsOnlyField("fuelCapacity")} />
           </FormField>
         </div>
@@ -370,33 +398,51 @@ export function VehicleForm({
               onChange={(value) => form.setValue("registrationCardBack", value, { shouldDirty: true, shouldValidate: true })}
             />
           </div>
-          <FormField label="Owner name" htmlFor="ownerName" error={form.formState.errors.ownerName?.message} required>
-            <Input id="ownerName" {...form.register("ownerName")} />
-          </FormField>
-          <FormField
-            label="Father/husband name"
-            htmlFor="fatherHusbandName"
-            error={form.formState.errors.fatherHusbandName?.message}
-            required
-          >
-            <Input id="fatherHusbandName" {...form.register("fatherHusbandName")} />
-          </FormField>
-          <FormField label="CNIC" htmlFor="cnic" error={form.formState.errors.cnic?.message} hint="Use 12345-1234567-1 format" required>
-            <Input
-              id="cnic"
-              inputMode="numeric"
-              maxLength={15}
-              placeholder="31202-9999102-2"
-              {...form.register("cnic", {
-                onChange: (event) => {
-                  form.setValue("cnic", formatCnic(event.target.value), {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  });
-                },
-              })}
-            />
-          </FormField>
+          <div className="flex min-h-[42px] items-center gap-4 text-sm font-medium text-slate-700">
+            <label className="flex items-center gap-2">
+              <input type="radio" value="independent" className="h-4 w-4 border-slate-300" {...form.register("ownershipType")} />
+              <span>Independent vehicle</span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" value="company" className="h-4 w-4 border-slate-300" {...form.register("ownershipType")} />
+              <span>Company vehicle</span>
+            </label>
+          </div>
+          {watchedOwnershipType === "company" ? (
+            <FormField label="Company name" htmlFor="companyName" error={form.formState.errors.companyName?.message} required>
+              <Input id="companyName" {...form.register("companyName")} />
+            </FormField>
+          ) : (
+            <>
+              <FormField label="Owner name" htmlFor="ownerName" error={form.formState.errors.ownerName?.message} required>
+                <Input id="ownerName" {...form.register("ownerName")} />
+              </FormField>
+              <FormField
+                label="Father/husband name"
+                htmlFor="fatherHusbandName"
+                error={form.formState.errors.fatherHusbandName?.message}
+                required
+              >
+                <Input id="fatherHusbandName" {...form.register("fatherHusbandName")} />
+              </FormField>
+              <FormField label="CNIC" htmlFor="cnic" error={form.formState.errors.cnic?.message} hint="Use 12345-1234567-1 format" required>
+                <Input
+                  id="cnic"
+                  inputMode="numeric"
+                  maxLength={15}
+                  placeholder="31202-9999102-2"
+                  {...form.register("cnic", {
+                    onChange: (event) => {
+                      form.setValue("cnic", formatCnic(event.target.value), {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    },
+                  })}
+                />
+              </FormField>
+            </>
+          )}
           <FormField label="Engine number" htmlFor="engineNumber" error={form.formState.errors.engineNumber?.message} required>
             <Input id="engineNumber" {...form.register("engineNumber")} />
           </FormField>
@@ -419,31 +465,15 @@ export function VehicleForm({
           >
             <DateInput id="registrationDate" type="date" {...form.register("registrationDate")} />
           </FormField>
-          <FormField label="Tax paid lifetime" htmlFor="taxPaidLifetime">
-            <div className="flex min-h-[42px] items-center gap-3 rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-700">
-              <input id="taxPaidLifetime" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("taxPaidLifetime")} />
-              <span>Lifetime tax paid</span>
-            </div>
-          </FormField>
+          <label htmlFor="taxPaidLifetime" className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
+            <input id="taxPaidLifetime" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("taxPaidLifetime")} />
+            <span>Lifetime tax paid</span>
+          </label>
           <FormField label="Tax paid up to" htmlFor="taxPaidUpTo" error={form.formState.errors.taxPaidUpTo?.message} required={!watchedTaxPaidLifetime}>
             <DateInput id="taxPaidUpTo" type="date" disabled={watchedTaxPaidLifetime} {...form.register("taxPaidUpTo")} />
           </FormField>
         </div>
       </div>
-
-      <FormField label="Assigned driver" htmlFor="driverId" hint="Optional for new vehicles">
-        <Select id="driverId" {...form.register("driverId")} disabled={driversQuery.isLoading}>
-          <option value="">Unassigned</option>
-          {(driversQuery.data ?? []).map((driver) => (
-            <option key={driver.id} value={driver.id}>
-              {driver.name}
-            </option>
-          ))}
-        </Select>
-      </FormField>
-      {driversQuery.isError ? (
-        <p className="text-sm text-amber-700">{getErrorMessage(driversQuery.error, "Unable to load drivers.")}</p>
-      ) : null}
       <SubmitButton loading={loading}>Save vehicle</SubmitButton>
     </form>
   );

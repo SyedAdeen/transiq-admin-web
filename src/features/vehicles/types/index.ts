@@ -1,4 +1,13 @@
 import type { Driver } from "@/features/drivers/types";
+import type { BiltyStatus } from "@/features/bilty/types";
+
+export type VehicleBiltySummary = {
+  id: string;
+  biltyNumber?: string | null;
+  status?: BiltyStatus | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
 
 export type Vehicle = {
   id: string;
@@ -22,9 +31,14 @@ export type Vehicle = {
   bodyType?: string | null;
   manufacturingYear?: number | null;
   color?: string | null;
+  companyName?: string | null;
+  fuelType?: "Petrol" | "Diesel" | "CNG" | "Electric" | null;
   fuelCapacity?: string | number | null;
+  ready?: "yes" | "no" | null;
+  remarks?: string | null;
   taxPaidUpTo?: string | null;
   taxPaidLifetime?: boolean | null;
+  bilties?: VehicleBiltySummary[];
   createdAt?: string;
   updatedAt?: string;
 };
@@ -32,12 +46,12 @@ export type Vehicle = {
 export type VehiclePayload = {
   vehicleNumber: string;
   type: string;
-  driverId?: string | null;
   registrationCardFront?: File;
   registrationCardBack?: File;
-  ownerName: string;
-  fatherHusbandName: string;
-  cnic: string;
+  companyName?: string | null;
+  ownerName?: string | null;
+  fatherHusbandName?: string | null;
+  cnic?: string | null;
   engineNumber: string;
   chassisNumber: string;
   importPurchaseDate: string;
@@ -46,10 +60,12 @@ export type VehiclePayload = {
   seatingCapacity: number;
   makerName: string;
   horsePowerCc: string;
-  bodyType: string;
   manufacturingYear: number;
   color: string;
+  fuelType: string;
   fuelCapacity: string;
+  ready: "yes" | "no";
+  remarks?: string | null;
   taxPaidUpTo?: string;
   taxPaidLifetime: boolean;
 };
