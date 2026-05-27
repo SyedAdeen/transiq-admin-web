@@ -3,7 +3,7 @@
 import { apiClient } from "@/lib/axios/client";
 import { unwrapApiData } from "@/types/api";
 
-import type { Bilty, CreateBiltyPayload, TransportDetailsOptions, UpdateBiltyStatusPayload } from "@/features/bilty/types";
+import type { Bilty, BiltyNextNumber, CreateBiltyPayload, TransportDetailsOptions, UpdateBiltyStatusPayload } from "@/features/bilty/types";
 
 export async function getBilties() {
   const response = await apiClient.get("/bilty");
@@ -18,6 +18,11 @@ export async function getBilty(id: string) {
 export async function createBilty(payload: CreateBiltyPayload) {
   const response = await apiClient.post("/bilty", payload);
   return unwrapApiData<Bilty>(response.data);
+}
+
+export async function getNextBiltyNumber() {
+  const response = await apiClient.get("/bilty/next-number");
+  return unwrapApiData<BiltyNextNumber>(response.data);
 }
 
 export async function getTransportDetailsOptions() {

@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useBiltyQuery, useUpdateBiltyStatusMutation } from "@/features/bilty/hooks";
-import type { Bilty } from "@/features/bilty/types";
+import type { Bilty, BiltyGoods } from "@/features/bilty/types";
 import {
   biltyStatusSchema,
   type BiltyStatusFormValues,
@@ -22,7 +22,6 @@ import {
 import {
   formatBiltyCurrencyAmount,
   formatBiltyDateOnly,
-  getBiltyCompanyName,
 } from "@/features/bilty/utils/bilty-form";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate, formatPakPhoneNumber } from "@/lib/utils/format";
@@ -60,7 +59,6 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   }
 
   const bilty = biltyQuery.data;
-  const companyName = getBiltyCompanyName();
 
   if (!bilty) {
     return <ErrorState description="Bilty details are unavailable right now." />;
@@ -136,9 +134,10 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
           <DetailSection
             title="Header"
             items={[
-              { label: "Company Name", value: companyName },
               { label: "Bilty Number", value: bilty.biltyNumber ?? bilty.id },
               { label: "Date", value: formatBiltyDateOnly(bilty.date ?? bilty.createdAt) },
+              { label: "Status", value: bilty.status ?? "N/A" },
+              { label: "Terms & Conditions", value: bilty.termsConditions ? "Accepted" : "Not accepted" },
             ]}
           />
           <DetailSection
@@ -158,44 +157,36 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
               { label: "Origin", value: bilty.origin },
               { label: "Destination", value: bilty.destination },
               { label: "Route", value: bilty.route ?? "N/A" },
+              { label: "Route Destinations", value: <RouteList value={bilty.routes} fallback={bilty.destination} /> },
             ]}
           />
           <DetailSection
             title="Sender / Receiver"
             items={[
               { label: "Sender Name", value: bilty.senderName ?? "N/A" },
+              { label: "Sender Address", value: bilty.senderAddress ?? "N/A" },
+              { label: "Sender Contact Person", value: bilty.senderContactPerson ?? "N/A" },
               { label: "Sender Phone", value: formatPakPhoneNumber(bilty.senderPhoneNumber) || "N/A" },
               { label: "Receiver Name", value: bilty.receiverName ?? "N/A" },
+              { label: "Receiver Address", value: bilty.receiverAddress ?? "N/A" },
+              { label: "Receiver Contact Person", value: bilty.receiverContactPerson ?? "N/A" },
               { label: "Receiver Phone", value: formatPakPhoneNumber(bilty.receiverPhoneNumber) || "N/A" },
             ]}
           />
+          <GoodsTable goods={bilty.goods} bilty={bilty} />
           <DetailSection
-            title="Goods"
+            title="Approvals"
             items={[
-              { label: "Serial Number", value: bilty.serialNumber ?? "N/A" },
-              { label: "Particular", value: <ParticularList value={bilty.particular} /> },
-              { label: "Factor", value: bilty.factor ?? "N/A" },
-              { label: "Quantity", value: bilty.quantity?.toString() ?? "N/A" },
-              { label: "Weight", value: bilty.weightTotal?.toString() ?? "N/A" },
-              { label: "Total Fare", value: formatBiltyCurrencyAmount(bilty.totalFare, bilty.currency) },
-            ]}
-          />
-          <DetailSection
-            title="Financial"
-            items={[
-              { label: "Advance Received", value: formatBiltyCurrencyAmount(bilty.advanceReceived, bilty.currency) },
-              {
-                label: "Balance Receivable",
-                value: formatBiltyCurrencyAmount(bilty.balanceReceivable, bilty.currency),
-              },
-              { label: "Currency", value: bilty.currency ?? "N/A" },
+              { label: "Prepared By", value: bilty.preparedBy ?? "N/A" },
+              { label: "Verified By", value: bilty.verifiedBy ?? "N/A" },
+              { label: "Approved By", value: bilty.approvedBy ?? "N/A" },
+              { label: "Issued By", value: bilty.issuedBy ?? "N/A" },
             ]}
           />
           <DetailSection
             title="Timeline"
             items={[
               { label: "Issue Date & Time", value: formatDate(bilty.issueDateTime) },
-              { label: "Issued By", value: bilty.issuedBy ?? "N/A" },
               { label: "Departure", value: formatDate(bilty.departureDateTime) },
               { label: "Arrival", value: formatDate(bilty.arrivalDateTime) },
             ]}
@@ -240,15 +231,9 @@ function getTransportDetailSection(bilty: Bilty) {
 
   if (bilty.trailerDetail) {
     return [
-      { label: "Trailer Type", value: bilty.trailerDetail.trailerType?.name ?? "N/A" },
-      { label: "Trailer Registration Number", value: bilty.trailerDetail.trailerRegistrationNumber ?? "N/A" },
-      { label: "Trailer Chassis Number", value: bilty.trailerDetail.trailerChassisNumber ?? "N/A" },
-      { label: "Axle Configuration", value: bilty.trailerDetail.axleConfiguration ?? "N/A" },
-      { label: "Axle Count", value: formatNumber(bilty.trailerDetail.axleCount) },
-      { label: "Trailer Length", value: formatNumber(bilty.trailerDetail.trailerLength) },
-      { label: "Tare Weight", value: formatNumber(bilty.trailerDetail.tareWeight) },
-      { label: "Max Gross Weight", value: formatNumber(bilty.trailerDetail.maxGrossWeight) },
-      { label: "Payload Capacity", value: formatNumber(bilty.trailerDetail.payloadCapacity) },
+      { label: "Container Type", value: bilty.trailerDetail.containerType?.name ?? bilty.trailerDetail.trailerType?.name ?? "N/A" },
+      { label: "Max Gross Weight (kg)", value: formatNumber(bilty.trailerDetail.maxGrossWeight) },
+      { label: "Payload Capacity (kg)", value: formatNumber(bilty.trailerDetail.payloadCapacity) },
     ];
   }
 
@@ -304,6 +289,112 @@ function formatJsonValue(value: unknown) {
   );
 }
 
+function getLegacyGoods(bilty: Bilty): BiltyGoods[] {
+  if (bilty.goods?.length) {
+    return bilty.goods;
+  }
+
+  if (!bilty.particular && !bilty.totalFare && !bilty.quantity) {
+    return [];
+  }
+
+  return [
+    {
+      srNo: Number(bilty.serialNumber || 1),
+      particular: bilty.particular ?? "N/A",
+      factor: bilty.factor ?? "N/A",
+      unit: "box",
+      totalUnit: bilty.quantity ?? 0,
+      totalQtyDestination: bilty.destination ?? "N/A",
+      totalFare: bilty.totalFare ?? 0,
+      advanceReceived: bilty.advanceReceived ?? 0,
+      balanceRemaining: bilty.balanceReceivable ?? 0,
+      currency: bilty.currency ?? "PKR",
+    },
+  ];
+}
+
+function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
+  const rows = goods?.length ? goods : getLegacyGoods(bilty);
+  const totals = rows.reduce(
+    (total, row) => ({
+      totalFare: total.totalFare + Number(row.totalFare || 0),
+      advanceReceived: total.advanceReceived + Number(row.advanceReceived || 0),
+      balanceRemaining: total.balanceRemaining + Number(row.balanceRemaining || 0),
+    }),
+    { totalFare: 0, advanceReceived: 0, balanceRemaining: 0 },
+  );
+  const currency = rows[0]?.currency ?? bilty.currency ?? "PKR";
+
+  if (!rows.length) {
+    return <DetailSection title="Goods" items={[{ label: "Goods", value: "N/A" }]} />;
+  }
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-base font-semibold text-slate-950">Goods</h2>
+      <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-white">
+        <table className="min-w-[1040px] w-full border-collapse text-sm">
+          <thead className="bg-[var(--color-surface-muted)] text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+            <tr>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Sr.</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Particular</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Factor</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Unit</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Total Unit</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Destination</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Total Fare</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Advance</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={row.id ?? `${row.srNo}-${index}`}>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.srNo}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 font-medium text-slate-900">{row.particular}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.factor}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.unit}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatNumber(row.totalUnit)}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.totalQtyDestination || "N/A"}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatBiltyCurrencyAmount(row.totalFare, row.currency)}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatBiltyCurrencyAmount(row.advanceReceived, row.currency)}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatBiltyCurrencyAmount(row.balanceRemaining, row.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="bg-[var(--color-surface-muted)] font-semibold text-slate-900">
+            <tr>
+              <td className="px-3 py-3" colSpan={6}>Totals</td>
+              <td className="px-3 py-3">{formatBiltyCurrencyAmount(totals.totalFare, currency)}</td>
+              <td className="px-3 py-3">{formatBiltyCurrencyAmount(totals.advanceReceived, currency)}</td>
+              <td className="px-3 py-3">{formatBiltyCurrencyAmount(totals.balanceRemaining, currency)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function RouteList({ value, fallback }: { value?: Bilty["routes"]; fallback?: string | null }) {
+  const routes = value?.length ? value.map((route) => route.destination).filter(Boolean) : fallback ? [fallback] : [];
+
+  if (!routes.length) {
+    return "N/A";
+  }
+
+  return (
+    <ul className="space-y-1 pl-5 text-sm font-medium text-slate-900">
+      {routes.map((route, index) => (
+        <li key={`${route}-${index}`} className="list-disc">
+          {route}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function DetailSection({
   title,
   items,
@@ -332,23 +423,3 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function ParticularList({ value }: { value?: string | null }) {
-  const items = (value ?? "")
-    .split(/\r?\n/)
-    .map((item) => item.replace(/^\s*-\s*/, "").trim())
-    .filter(Boolean);
-
-  if (!items.length) {
-    return "N/A";
-  }
-
-  return (
-    <ul className="space-y-1 pl-5 text-sm font-medium text-slate-900">
-      {items.map((item, index) => (
-        <li key={`${item}-${index}`} className="list-disc">
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}

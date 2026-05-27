@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createBilty, getBilties, getBilty, getTransportDetailsOptions, updateBiltyStatus } from "@/features/bilty/api";
+import { createBilty, getBilties, getBilty, getNextBiltyNumber, getTransportDetailsOptions, updateBiltyStatus } from "@/features/bilty/api";
 import type { CreateBiltyPayload, UpdateBiltyStatusPayload } from "@/features/bilty/types";
 import { queryKeys } from "@/lib/constants/query-keys";
 
@@ -29,6 +29,13 @@ export function useCreateBiltyMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.bilty.all });
     },
+  });
+}
+
+export function useNextBiltyNumberQuery() {
+  return useQuery({
+    queryKey: queryKeys.bilty.nextNumber,
+    queryFn: getNextBiltyNumber,
   });
 }
 

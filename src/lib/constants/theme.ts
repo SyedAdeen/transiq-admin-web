@@ -1,5 +1,3 @@
-import { CANCELLED } from "dns";
-
 export const theme = {
   brand: {
     primary: "#0f6a43",
@@ -21,8 +19,13 @@ export const theme = {
 } as const;
 
 export const statusToneMap: Record<string, string> = {
-  CREATED: "warning",
-  IN_TRANSIT: "info",
-  DelayNode: "success",
-  CANCELLED: "error",
+  active: "success",
+  cancelled: "error",
+  created: "warning",
+  delivered: "success",
+  delaynode: "success",
+  inactive: "warning",
+  in_transit: "info",
+  suspended: "warning",
+  terminated: "error",
 };

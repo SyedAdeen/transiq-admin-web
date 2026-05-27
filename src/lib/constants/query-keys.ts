@@ -16,6 +16,7 @@ export const queryKeys = {
   bilty: {
     all: ["bilty"] as const,
     detail: (id: string) => ["bilty", id] as const,
+    nextNumber: ["bilty", "next-number"] as const,
   },
   transportDetails: {
     options: ["transport-details", "options"] as const,

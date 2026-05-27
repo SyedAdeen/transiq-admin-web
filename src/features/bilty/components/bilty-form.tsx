@@ -1,13 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef } from "react";
-import { useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
+import { useEffect, useRef, useState } from "react";
+import { useFieldArray, useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
 import { DateInput } from "@/components/forms/date-input";
 import { handleEnterKeyAsNextField } from "@/components/forms/form-keyboard";
 import { FormField } from "@/components/forms/form-field";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useDriversQuery } from "@/features/drivers/hooks";
@@ -17,8 +18,9 @@ import { biltySchema, type BiltyFormValues } from "@/features/bilty/schemas/bilt
 import {
   biltyCurrencyOptions,
   biltyFactorOptions,
-  formatBulletList,
-  getBiltyCompanyName,
+  biltyGoodsUnitOptions,
+  createEmptyGoodsRow,
+  createEmptyRouteRow,
   getBiltyFormDefaults,
   keepDigitsOnly,
   keepNumericInput,
@@ -46,18 +48,36 @@ export function BiltyForm({
   const vehiclesQuery = useVehiclesQuery();
   const transportOptionsQuery = useTransportDetailsOptionsQuery();
   const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
+  const [draggedGoodsRowIndex, setDraggedGoodsRowIndex] = useState<number | null>(null);
   const form = useForm<BiltyFormValues>({
     resolver: zodResolver(biltySchema),
     defaultValues: getBiltyFormDefaults(defaultValues),
   });
   const watchedDriverId = useWatch({ control: form.control, name: "driverId" });
   const watchedVehicleId = useWatch({ control: form.control, name: "vehicleId" });
-  const watchedFactor = useWatch({ control: form.control, name: "factor" });
+  const watchedGoodsRows = useWatch({ control: form.control, name: "goodsRows" });
+  const watchedContainerTypeId = useWatch({ control: form.control, name: "containerTypeId" });
+  const watchedTrailerTypeId = useWatch({ control: form.control, name: "trailerTypeId" });
   const selectedDriver = (driversQuery.data ?? []).find((driver) => driver.id === watchedDriverId);
   const selectedVehicle = (vehiclesQuery.data ?? []).find((vehicle) => vehicle.id === watchedVehicleId);
   const selectedTransportType = normalizeTransportType(selectedVehicle?.type);
-  const companyName = getBiltyCompanyName();
   const transportOptions = transportOptionsQuery.data;
+  const goodsRows = useFieldArray({
+    control: form.control,
+    name: "goodsRows",
+  });
+  const routeRows = useFieldArray({
+    control: form.control,
+    name: "routeRows",
+  });
+  const goodsTotals = (watchedGoodsRows ?? []).reduce(
+    (totals, row) => ({
+      totalFare: totals.totalFare + Number(row.totalFare || 0),
+      advanceReceived: totals.advanceReceived + Number(row.advanceReceived || 0),
+      balanceRemaining: totals.balanceRemaining + Number(row.balanceRemaining || 0),
+    }),
+    { totalFare: 0, advanceReceived: 0, balanceRemaining: 0 },
+  );
 
   useEffect(() => {
     form.reset(getBiltyFormDefaults(defaultValues));
@@ -78,14 +98,58 @@ export function BiltyForm({
     previousTransportTypeRef.current = selectedTransportType;
   }, [form, selectedTransportType]);
 
-  function setNumericValue(field: keyof Pick<
-    BiltyFormValues,
-    "serialNumber" | "quantity" | "weightTotal" | "totalFare" | "advanceReceived" | "balanceReceivable"
-  >, value: string) {
-    form.setValue(field, keepDigitsOnly(value), {
+  useEffect(() => {
+    (watchedGoodsRows ?? []).forEach((row, index) => {
+      const nextBalance = Math.max(Number(row.totalFare || 0) - Number(row.advanceReceived || 0), 0);
+      const nextValue = nextBalance ? String(nextBalance) : "";
+
+      if (row.balanceRemaining !== nextValue) {
+        form.setValue(`goodsRows.${index}.balanceRemaining`, nextValue, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+    });
+  }, [form, watchedGoodsRows]);
+
+  function setGoodsNumericValue(index: number, field: "srNo" | "totalUnit" | "totalFare" | "advanceReceived", value: string) {
+    form.setValue(`goodsRows.${index}.${field}`, keepDigitsOnly(value), {
       shouldDirty: true,
       shouldValidate: true,
     });
+  }
+
+  function addGoodsRow(focus = true) {
+    const nextIndex = goodsRows.fields.length;
+    goodsRows.append(createEmptyGoodsRow());
+
+    if (focus) {
+      window.setTimeout(() => form.setFocus(`goodsRows.${nextIndex}.srNo`), 0);
+    }
+  }
+
+  function handleLastGoodsInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>, index: number) {
+    if (index !== goodsRows.fields.length - 1) {
+      return;
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+
+      if (event.shiftKey || event.metaKey) {
+        addGoodsRow();
+      }
+    }
+  }
+
+  function handleGoodsRowDrop(targetIndex: number) {
+    if (draggedGoodsRowIndex === null || draggedGoodsRowIndex === targetIndex) {
+      setDraggedGoodsRowIndex(null);
+      return;
+    }
+
+    goodsRows.move(draggedGoodsRowIndex, targetIndex);
+    setDraggedGoodsRowIndex(null);
   }
 
   function setTransportNumericValue(field: keyof Pick<
@@ -120,14 +184,12 @@ export function BiltyForm({
 
   return (
     <form className="space-y-4" onKeyDown={handleEnterKeyAsNextField} onSubmit={submitForm}>
+      <input type="hidden" {...form.register("status")} />
       <div className="space-y-4">
         <div>
           <h2 className="text-base font-semibold text-slate-950">Header</h2>
         </div>
         <div className={formGridClassName}>
-          <FormField label="Company Name" htmlFor="companyName">
-            <Input id="companyName" value={companyName} disabled readOnly />
-          </FormField>
           <FormField label="Date" htmlFor="date" error={form.formState.errors.date?.message} required>
             <DateInput id="date" type="date" {...form.register("date")} />
           </FormField>
@@ -191,14 +253,14 @@ export function BiltyForm({
           {selectedTransportType === "container" ? (
             <div className={formGridClassName}>
               <FormField label="Container Type" htmlFor="containerTypeId" error={form.formState.errors.containerTypeId?.message}>
-                <Select id="containerTypeId" {...form.register("containerTypeId")} disabled={transportOptionsQuery.isLoading}>
-                  <option value="">Select container type</option>
-                  {(transportOptions?.containerTypes ?? []).map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </Select>
+                <DownwardSelect
+                  id="containerTypeId"
+                  placeholder="Select container type"
+                  value={watchedContainerTypeId}
+                  disabled={transportOptionsQuery.isLoading}
+                  options={(transportOptions?.containerTypes ?? []).map((option) => ({ value: option.id, label: option.name }))}
+                  onChange={(value) => form.setValue("containerTypeId", value, { shouldDirty: true, shouldValidate: true })}
+                />
               </FormField>
               <FormField label="Container Number" htmlFor="containerNumber" error={form.formState.errors.containerNumber?.message}>
                 <Input id="containerNumber" maxLength={11} placeholder="MSKU1234567" {...form.register("containerNumber")} />
@@ -344,42 +406,18 @@ export function BiltyForm({
           ) : null}
           {selectedTransportType === "trailer" ? (
             <div className={formGridClassName}>
-              <FormField label="Trailer Type" htmlFor="trailerTypeId" error={form.formState.errors.trailerTypeId?.message}>
-                <Select id="trailerTypeId" {...form.register("trailerTypeId")} disabled={transportOptionsQuery.isLoading}>
-                  <option value="">Select trailer type</option>
-                  {(transportOptions?.trailerTypes ?? []).map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </Select>
+              <FormField label="Container Type" htmlFor="trailerTypeId" error={form.formState.errors.trailerTypeId?.message}>
+                <DownwardSelect
+                  id="trailerTypeId"
+                  placeholder="Select container type"
+                  value={watchedTrailerTypeId}
+                  disabled={transportOptionsQuery.isLoading}
+                  options={(transportOptions?.containerTypes ?? []).map((option) => ({ value: option.id, label: option.name }))}
+                  onChange={(value) => form.setValue("trailerTypeId", value, { shouldDirty: true, shouldValidate: true })}
+                />
               </FormField>
-              <FormField
-                label="Trailer Registration Number"
-                htmlFor="trailerRegistrationNumber"
-                error={form.formState.errors.trailerRegistrationNumber?.message}
-              >
-                <Input id="trailerRegistrationNumber" {...form.register("trailerRegistrationNumber")} />
-              </FormField>
-              <FormField
-                label="Trailer Chassis Number"
-                htmlFor="trailerChassisNumber"
-                error={form.formState.errors.trailerChassisNumber?.message}
-              >
-                <Input id="trailerChassisNumber" {...form.register("trailerChassisNumber")} />
-              </FormField>
-              <FormField
-                label="Axle Configuration"
-                htmlFor="trailerAxleConfiguration"
-                error={form.formState.errors.trailerAxleConfiguration?.message}
-              >
-                <Input id="trailerAxleConfiguration" {...form.register("trailerAxleConfiguration")} />
-              </FormField>
-              <TransportNumberField id="axleCount" label="Axle Count" error={form.formState.errors.axleCount?.message} register={form.register("axleCount", { onChange: (event) => setTransportNumericValue("axleCount", event.target.value) })} />
-              <TransportNumberField id="trailerLength" label="Trailer Length" error={form.formState.errors.trailerLength?.message} register={form.register("trailerLength", { onChange: (event) => setTransportNumericValue("trailerLength", event.target.value) })} />
-              <TransportNumberField id="trailerTareWeight" label="Tare Weight" error={form.formState.errors.trailerTareWeight?.message} register={form.register("trailerTareWeight", { onChange: (event) => setTransportNumericValue("trailerTareWeight", event.target.value) })} />
-              <TransportNumberField id="trailerMaxGrossWeight" label="Max Gross Weight" error={form.formState.errors.trailerMaxGrossWeight?.message} register={form.register("trailerMaxGrossWeight", { onChange: (event) => setTransportNumericValue("trailerMaxGrossWeight", event.target.value) })} />
-              <TransportNumberField id="payloadCapacity" label="Payload Capacity" error={form.formState.errors.payloadCapacity?.message} register={form.register("payloadCapacity", { onChange: (event) => setTransportNumericValue("payloadCapacity", event.target.value) })} />
+              <TransportNumberField id="trailerMaxGrossWeight" label="Max Gross Weight (kg)" error={form.formState.errors.trailerMaxGrossWeight?.message} register={form.register("trailerMaxGrossWeight", { onChange: (event) => setTransportNumericValue("trailerMaxGrossWeight", event.target.value) })} />
+              <TransportNumberField id="payloadCapacity" label="Payload Capacity (kg)" error={form.formState.errors.payloadCapacity?.message} register={form.register("payloadCapacity", { onChange: (event) => setTransportNumericValue("payloadCapacity", event.target.value) })} />
             </div>
           ) : null}
           {selectedTransportType === "truck" ? (
@@ -457,6 +495,36 @@ export function BiltyForm({
         <FormField label="Route" htmlFor="route" error={form.formState.errors.route?.message}>
           <Input id="route" placeholder="Lahore to Karachi via M-5" {...form.register("route")} />
         </FormField>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-slate-800">Additional route destinations</h3>
+            <Button type="button" variant="secondary" className="h-9 px-3 py-0" onClick={() => routeRows.append(createEmptyRouteRow())}>
+              Add route
+            </Button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {routeRows.fields.map((row, index) => (
+              <div key={row.id} className="flex gap-2">
+                <FormField
+                  label={`Route destination ${index + 1}`}
+                  htmlFor={`routeRows.${index}.destination`}
+                  error={form.formState.errors.routeRows?.[index]?.destination?.message}
+                >
+                  <Input id={`routeRows.${index}.destination`} {...form.register(`routeRows.${index}.destination`)} />
+                </FormField>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="mt-7 h-10 px-3 py-0"
+                  onClick={() => routeRows.fields.length > 1 && routeRows.remove(index)}
+                  disabled={routeRows.fields.length === 1}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="space-y-4">
@@ -466,6 +534,17 @@ export function BiltyForm({
         <div className={formGridClassName}>
           <FormField label="Sender Name" htmlFor="senderName" error={form.formState.errors.senderName?.message} required>
             <Input id="senderName" {...form.register("senderName")} />
+          </FormField>
+          <FormField label="Sender address" htmlFor="senderAddress" error={form.formState.errors.senderAddress?.message} required>
+            <Input id="senderAddress" {...form.register("senderAddress")} />
+          </FormField>
+          <FormField
+            label="Sender contact person"
+            htmlFor="senderContactPerson"
+            error={form.formState.errors.senderContactPerson?.message}
+            required
+          >
+            <Input id="senderContactPerson" {...form.register("senderContactPerson")} />
           </FormField>
           <FormField
             label="Sender Phone Number"
@@ -491,6 +570,17 @@ export function BiltyForm({
           </FormField>
           <FormField label="Receiver Name" htmlFor="receiverName" error={form.formState.errors.receiverName?.message} required>
             <Input id="receiverName" {...form.register("receiverName")} />
+          </FormField>
+          <FormField label="Receiver address" htmlFor="receiverAddress" error={form.formState.errors.receiverAddress?.message} required>
+            <Input id="receiverAddress" {...form.register("receiverAddress")} />
+          </FormField>
+          <FormField
+            label="Receiver contact person"
+            htmlFor="receiverContactPerson"
+            error={form.formState.errors.receiverContactPerson?.message}
+            required
+          >
+            <Input id="receiverContactPerson" {...form.register("receiverContactPerson")} />
           </FormField>
           <FormField
             label="Receiver Phone Number"
@@ -521,93 +611,7 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Goods Details</h2>
         </div>
-        <div className={formGridClassName}>
-          <FormField label="Serial Number" htmlFor="serialNumber" error={form.formState.errors.serialNumber?.message}>
-            <Input
-              id="serialNumber"
-              inputMode="numeric"
-              {...form.register("serialNumber", {
-                onChange: (event) => setNumericValue("serialNumber", event.target.value),
-              })}
-            />
-          </FormField>
-          <div className="md:col-span-2 lg:col-span-3">
-            <FormField
-              label="Particular"
-              htmlFor="particular"
-              error={form.formState.errors.particular?.message}
-              hint="Add description lines and each line will be formatted as a bullet automatically."
-            >
-              <textarea
-                id="particular"
-                rows={4}
-                className={cn(
-                  "w-full rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
-                  "resize-y",
-                )}
-                {...form.register("particular", {
-                  onChange: (event) => {
-                    form.setValue("particular", formatBulletList(event.target.value), {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    });
-                  },
-                })}
-              />
-            </FormField>
-          </div>
-          <div className="grid gap-4 md:col-span-2 md:grid-cols-3 lg:col-span-3">
-            <FormField label="Quantity" htmlFor="quantity" error={form.formState.errors.quantity?.message} required>
-              <Input
-                id="quantity"
-                inputMode="numeric"
-                {...form.register("quantity", {
-                  onChange: (event) => setNumericValue("quantity", event.target.value),
-                })}
-              />
-            </FormField>
-            <FormField label="Factor" htmlFor="factor" error={form.formState.errors.factor?.message} required>
-              <Select id="factor" {...form.register("factor")}>
-                <option value="">Select factor</option>
-                {biltyFactorOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField
-              label={watchedFactor ? `Weight Total (${watchedFactor})` : "Weight Total"}
-              htmlFor="weightTotal"
-              error={form.formState.errors.weightTotal?.message}
-              hint={watchedFactor ? `Weight is shown in ${watchedFactor} for UI only.` : undefined}
-            >
-              <Input
-                id="weightTotal"
-                inputMode="numeric"
-                {...form.register("weightTotal", {
-                  onChange: (event) => setNumericValue("weightTotal", event.target.value),
-                })}
-              />
-            </FormField>
-          </div>
-          <FormField label="Total Fare" htmlFor="totalFare" error={form.formState.errors.totalFare?.message} required>
-            <Input
-              id="totalFare"
-              inputMode="numeric"
-              {...form.register("totalFare", {
-                onChange: (event) => setNumericValue("totalFare", event.target.value),
-              })}
-            />
-          </FormField>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-950">Financial</h2>
-        </div>
-        <div className={formGridClassName}>
+        <div className="max-w-xs">
           <FormField label="Currency" htmlFor="currency" error={form.formState.errors.currency?.message} required>
             <Select id="currency" {...form.register("currency")}>
               {biltyCurrencyOptions.map((option) => (
@@ -617,31 +621,180 @@ export function BiltyForm({
               ))}
             </Select>
           </FormField>
-          <FormField
-            label="Advance Received"
-            htmlFor="advanceReceived"
-            error={form.formState.errors.advanceReceived?.message}
-          >
-            <Input
-              id="advanceReceived"
-              inputMode="numeric"
-              {...form.register("advanceReceived", {
-                onChange: (event) => setNumericValue("advanceReceived", event.target.value),
-              })}
-            />
+        </div>
+        <div
+          className="overflow-x-auto rounded-xl border border-[var(--color-border)] bg-white"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.shiftKey || event.metaKey)) {
+              event.preventDefault();
+              event.stopPropagation();
+              addGoodsRow();
+            }
+          }}
+        >
+          <table className="min-w-[1320px] w-full border-collapse text-sm">
+            <thead className="bg-[var(--color-surface-muted)] text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+              <tr>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Sr.</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Particular</th>
+                <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Factor</th>
+                <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Unit</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Total unit</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Destination</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Total fare</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Received</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Balance</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {goodsRows.fields.map((row, index) => (
+                <tr
+                  key={row.id}
+                  draggable
+                  className={draggedGoodsRowIndex === index ? "opacity-60" : undefined}
+                  onDragStart={() => setDraggedGoodsRowIndex(index)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={() => handleGoodsRowDrop(index)}
+                  onDragEnd={() => setDraggedGoodsRowIndex(null)}
+                >
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      inputMode="numeric"
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.srNo`, {
+                        onChange: (event) => setGoodsNumericValue(index, "srNo", event.target.value),
+                      })}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.srNo?.message} />
+                  </td>
+                  <td className="min-w-64 border-b border-[var(--color-border)] p-2 align-top">
+                    <Input className="h-10" {...form.register(`goodsRows.${index}.particular`)} />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.particular?.message} />
+                  </td>
+                  <td className="min-w-36 border-b border-[var(--color-border)] p-2 align-top">
+                    <Select className="h-10" {...form.register(`goodsRows.${index}.factor`)}>
+                      <option value="">Select</option>
+                      {biltyFactorOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.factor?.message} />
+                  </td>
+                  <td className="min-w-36 border-b border-[var(--color-border)] p-2 align-top">
+                    <Select className="h-10" {...form.register(`goodsRows.${index}.unit`)}>
+                      {biltyGoodsUnitOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.unit?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      inputMode="numeric"
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.totalUnit`, {
+                        onChange: (event) => setGoodsNumericValue(index, "totalUnit", event.target.value),
+                      })}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalUnit?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.totalQtyDestination`)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && (event.shiftKey || event.metaKey)) {
+                          event.preventDefault();
+                          addGoodsRow();
+                        }
+                      }}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalQtyDestination?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      inputMode="numeric"
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.totalFare`, {
+                        onChange: (event) => setGoodsNumericValue(index, "totalFare", event.target.value),
+                      })}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalFare?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      inputMode="numeric"
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.advanceReceived`, {
+                        onChange: (event) => setGoodsNumericValue(index, "advanceReceived", event.target.value),
+                      })}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.stopPropagation();
+                        }
+
+                        handleLastGoodsInputKeyDown(event, index);
+                      }}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.advanceReceived?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input className="h-10 bg-[var(--color-surface-muted)]" readOnly {...form.register(`goodsRows.${index}.balanceRemaining`)} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="h-10 px-3 py-0"
+                      onClick={() => goodsRows.fields.length > 1 && goodsRows.remove(index)}
+                      disabled={goodsRows.fields.length === 1}
+                    >
+                      Remove
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-[var(--color-surface-muted)] font-semibold text-slate-800">
+              <tr>
+                <td className="px-3 py-3" colSpan={6}>Totals</td>
+                <td className="px-3 py-3">{goodsTotals.totalFare || ""}</td>
+                <td className="px-3 py-3">{goodsTotals.advanceReceived || ""}</td>
+                <td className="px-3 py-3">{goodsTotals.balanceRemaining || ""}</td>
+                <td className="px-3 py-3" />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <Button type="button" variant="secondary" className="h-9 px-3 py-0" onClick={() => addGoodsRow()}>
+          Add row
+        </Button>
+        {typeof form.formState.errors.goodsRows?.message === "string" ? (
+          <p className="text-xs text-rose-600">{form.formState.errors.goodsRows.message}</p>
+        ) : null}
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-950">Approvals</h2>
+        </div>
+        <div className={formGridClassName}>
+          <FormField label="Issued By" htmlFor="issuedBy" error={form.formState.errors.issuedBy?.message} required>
+            <Input id="issuedBy" {...form.register("issuedBy")} />
           </FormField>
-          <FormField
-            label="Balance Receivable"
-            htmlFor="balanceReceivable"
-            error={form.formState.errors.balanceReceivable?.message}
-          >
-            <Input
-              id="balanceReceivable"
-              inputMode="numeric"
-              {...form.register("balanceReceivable", {
-                onChange: (event) => setNumericValue("balanceReceivable", event.target.value),
-              })}
-            />
+          <FormField label="Prepared by" htmlFor="preparedBy" error={form.formState.errors.preparedBy?.message} required>
+            <Input id="preparedBy" {...form.register("preparedBy")} />
+          </FormField>
+          <FormField label="Verified by" htmlFor="verifiedBy" error={form.formState.errors.verifiedBy?.message} required>
+            <Input id="verifiedBy" {...form.register("verifiedBy")} />
+          </FormField>
+          <FormField label="Approved by" htmlFor="approvedBy" error={form.formState.errors.approvedBy?.message} required>
+            <Input id="approvedBy" {...form.register("approvedBy")} />
           </FormField>
         </div>
       </div>
@@ -650,7 +803,7 @@ export function BiltyForm({
         <div>
           <h2 className="text-base font-semibold text-slate-950">Timeline</h2>
         </div>
-        <div className={formGridClassName}>
+        <div className="grid gap-4 md:grid-cols-3">
           <FormField
             label="Issue Date & Time"
             htmlFor="issueDateTime"
@@ -658,9 +811,6 @@ export function BiltyForm({
             required
           >
             <DateInput id="issueDateTime" type="datetime-local" {...form.register("issueDateTime")} />
-          </FormField>
-          <FormField label="Issued By" htmlFor="issuedBy" error={form.formState.errors.issuedBy?.message} required>
-            <Input id="issuedBy" {...form.register("issuedBy")} />
           </FormField>
           <FormField
             label="Departure Date & Time"
@@ -680,6 +830,15 @@ export function BiltyForm({
           </FormField>
         </div>
       </div>
+
+      <div className="space-y-4">
+        <FormField label="Terms & conditions" htmlFor="termsConditions" error={form.formState.errors.termsConditions?.message} required>
+          <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
+            <input id="termsConditions" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("termsConditions")} />
+            <span>Accepted</span>
+          </label>
+        </FormField>
+        </div>
 
       <SubmitButton loading={loading}>{submitLabel}</SubmitButton>
     </form>
@@ -701,5 +860,79 @@ function TransportNumberField({
     <FormField label={label} htmlFor={id} error={error}>
       <Input id={id} inputMode="decimal" pattern="[0-9.]*" {...register} />
     </FormField>
+  );
+}
+
+function GoodsCellError({ message }: { message?: string }) {
+  return <p className="mt-1 min-h-4 text-[11px] leading-tight text-rose-600">{message ?? ""}</p>;
+}
+
+function DownwardSelect({
+  id,
+  value,
+  placeholder,
+  options,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value?: string;
+  placeholder: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const selectedLabel = options.find((option) => option.value === value)?.label;
+
+  useEffect(() => {
+    function handlePointerDown(event: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        id={id}
+        type="button"
+        className={cn(
+          "flex w-full items-center justify-between rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-left text-sm text-slate-950 outline-none transition focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10",
+          !selectedLabel && "text-slate-400",
+          disabled && "cursor-not-allowed opacity-60",
+        )}
+        disabled={disabled}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="truncate">{selectedLabel || placeholder}</span>
+        <span className="ml-3 text-xs text-slate-500">v</span>
+      </button>
+      {open ? (
+        <div className="absolute left-0 right-0 top-[calc(100%+0.25rem)] z-30 max-h-60 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-white p-1 shadow-xl">
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={cn(
+                "block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-[var(--color-surface-muted)]",
+                option.value === value && "bg-[var(--color-surface-muted)] text-slate-950",
+              )}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

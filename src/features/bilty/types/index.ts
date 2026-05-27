@@ -3,6 +3,11 @@ import type { Vehicle } from "@/features/vehicles/types";
 
 export type BiltyStatus = "CREATED" | "IN_TRANSIT" | "DELIVERED" | "CANCELLED" | string;
 export type BiltyCurrency = "PKR" | "USD" | "EUR";
+export type BiltyGoodsUnit = "box" | "roll" | "bales" | "bottles";
+
+export type BiltyNextNumber = {
+  biltyNumber: string;
+};
 
 export type TransportDetailOption = {
   id: string;
@@ -58,6 +63,7 @@ export type TankerTransportDetailPayload = {
 
 export type TrailerTransportDetailPayload = {
   trailerTypeId?: string;
+  containerTypeId?: string;
   trailerRegistrationNumber?: string;
   trailerChassisNumber?: string;
   axleConfiguration?: string;
@@ -108,6 +114,7 @@ export type TankerTransportDetail = Omit<TankerTransportDetailPayload, "compartm
 
 export type TrailerTransportDetail = TrailerTransportDetailPayload & {
   trailerType?: TrailerType | null;
+  containerType?: ContainerType | null;
 };
 
 export type TruckTransportDetail = TruckTransportDetailPayload & {
@@ -128,10 +135,20 @@ export type Bilty = {
   origin: string;
   destination: string;
   route?: string;
+  routes?: BiltyRoute[];
   senderName?: string;
+  senderAddress?: string | null;
+  senderContactPerson?: string | null;
   senderPhoneNumber?: string;
   receiverName?: string;
+  receiverAddress?: string | null;
+  receiverContactPerson?: string | null;
   receiverPhoneNumber?: string;
+  termsConditions?: boolean | null;
+  preparedBy?: string | null;
+  verifiedBy?: string | null;
+  approvedBy?: string | null;
+  goods?: BiltyGoods[];
   serialNumber?: string;
   particular?: string;
   factor?: string;
@@ -157,6 +174,25 @@ export type Bilty = {
   updatedAt?: string;
 };
 
+export type BiltyGoods = {
+  id?: string;
+  srNo: number;
+  particular: string;
+  factor: string;
+  unit: BiltyGoodsUnit;
+  totalUnit: number;
+  totalQtyDestination: string;
+  totalFare: number;
+  advanceReceived: number;
+  balanceRemaining: number;
+  currency: BiltyCurrency;
+};
+
+export type BiltyRoute = {
+  id?: string;
+  destination: string;
+};
+
 export type CreateBiltyPayload = {
   date: string;
   biltyNumber: string;
@@ -165,19 +201,22 @@ export type CreateBiltyPayload = {
   origin: string;
   destination: string;
   route?: string;
+  status: BiltyStatus;
   senderName: string;
+  senderAddress: string;
+  senderContactPerson: string;
   senderPhoneNumber: string;
   receiverName: string;
+  receiverAddress: string;
+  receiverContactPerson: string;
   receiverPhoneNumber: string;
+  termsConditions: boolean;
+  preparedBy: string;
+  verifiedBy: string;
+  approvedBy: string;
   serialNumber?: string;
-  particular?: string;
-  factor?: string;
-  quantity: number;
-  weightTotal?: number;
-  totalFare: number;
-  advanceReceived?: number;
-  balanceReceivable?: number;
-  currency: BiltyCurrency;
+  goods?: BiltyGoods[];
+  routes?: BiltyRoute[];
   issueDateTime: string;
   issuedBy: string;
   departureDateTime: string;

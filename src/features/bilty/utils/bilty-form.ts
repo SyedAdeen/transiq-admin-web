@@ -12,13 +12,48 @@ export const biltyCurrencyOptions: Array<{ label: BiltyCurrency; value: BiltyCur
 export const biltyFactorOptions = [
   { label: "KG", value: "KG" },
   { label: "Ton", value: "TON" },
-  { label: "Litre", value: "LITRE" },
-  { label: "Piece", value: "PIECE" },
-  { label: "Bag", value: "BAG" },
-  { label: "Box", value: "BOX" },
+  { label: "Gram", value: "GRAM" },
+  { label: "Milligram", value: "MG" },
+  { label: "Pound", value: "LB" },
+  { label: "Ounce", value: "OZ" },
+  { label: "Maund", value: "MAUND" },
+] as const;
+
+export const biltyGoodsUnitOptions = [
+  { label: "Box", value: "box" },
+  { label: "Roll", value: "roll" },
+  { label: "Bales", value: "bales" },
+  { label: "Bottles", value: "bottles" },
 ] as const;
 
 const defaultBiltyCompanyName = "Transiq";
+
+const emptyGoodsRow = {
+  srNo: "",
+  particular: "",
+  factor: "",
+  unit: "box" as const,
+  totalUnit: "",
+  totalQtyDestination: "",
+  totalFare: "",
+  advanceReceived: "",
+  balanceRemaining: "",
+};
+
+const emptyRouteRow = {
+  destination: "",
+};
+
+type LegacyBiltyFormDefaults = Partial<BiltyFormValues> & {
+  serialNumber?: string;
+  particular?: string;
+  factor?: string;
+  quantity?: string;
+  weightTotal?: string;
+  totalFare?: string;
+  advanceReceived?: string;
+  balanceReceivable?: string;
+};
 
 function toInputDateValue(value?: string | null) {
   if (!value) {
@@ -230,12 +265,6 @@ function buildTransportDetails(values: BiltyFormValues, transportType?: Normaliz
   if (transportType === "trailer") {
     const trailer = {
       trailerTypeId: optionalTrimmed(values.trailerTypeId),
-      trailerRegistrationNumber: optionalTrimmed(values.trailerRegistrationNumber),
-      trailerChassisNumber: optionalTrimmed(values.trailerChassisNumber),
-      axleConfiguration: optionalTrimmed(values.trailerAxleConfiguration),
-      axleCount: toOptionalNumber(values.axleCount),
-      trailerLength: toOptionalNumber(values.trailerLength),
-      tareWeight: toOptionalNumber(values.trailerTareWeight),
       maxGrossWeight: toOptionalNumber(values.trailerMaxGrossWeight),
       payloadCapacity: toOptionalNumber(values.payloadCapacity),
     };
@@ -294,7 +323,94 @@ export function getBiltyCompanyName() {
   return process.env.NEXT_PUBLIC_BILTY_COMPANY_NAME?.trim() || defaultBiltyCompanyName;
 }
 
-export function getBiltyFormDefaults(defaultValues?: Partial<BiltyFormValues>): DefaultValues<BiltyFormValues> {
+export function createEmptyGoodsRow() {
+  return { ...emptyGoodsRow };
+}
+
+export function createEmptyRouteRow() {
+  return { ...emptyRouteRow };
+}
+
+function getGoodsRowsFromDefaultValues(defaultValues?: LegacyBiltyFormDefaults) {
+  if (defaultValues?.goodsRows?.length) {
+    return defaultValues.goodsRows;
+  }
+
+  if (
+    defaultValues?.serialNumber ||
+    defaultValues?.particular ||
+    defaultValues?.factor ||
+    defaultValues?.quantity ||
+    defaultValues?.weightTotal ||
+    defaultValues?.totalFare ||
+    defaultValues?.advanceReceived ||
+    defaultValues?.balanceReceivable
+  ) {
+    return [
+      {
+        srNo: defaultValues.serialNumber ?? "",
+        particular: defaultValues.particular ?? "",
+        factor: defaultValues.factor ?? "",
+        unit: "box" as const,
+        totalUnit: defaultValues.quantity ?? "",
+        totalQtyDestination: defaultValues.weightTotal ?? "",
+        totalFare: defaultValues.totalFare ?? "",
+        advanceReceived: defaultValues.advanceReceived ?? "",
+        balanceRemaining: defaultValues.balanceReceivable ?? "",
+      },
+    ];
+  }
+
+  return [createEmptyGoodsRow()];
+}
+
+function getGoodsRowsFromBilty(bilty: Bilty) {
+  if (bilty.goods?.length) {
+    return bilty.goods.map((item) => ({
+      srNo: item.srNo?.toString() ?? "",
+      particular: item.particular ?? "",
+      factor: item.factor ?? "",
+      unit: item.unit ?? "box",
+      totalUnit: item.totalUnit?.toString() ?? "",
+      totalQtyDestination: item.totalQtyDestination ?? "",
+      totalFare: item.totalFare?.toString() ?? "",
+      advanceReceived: item.advanceReceived?.toString() ?? "",
+      balanceRemaining: item.balanceRemaining?.toString() ?? "",
+    }));
+  }
+
+  return [
+    {
+      srNo: bilty.serialNumber ?? "",
+      particular: bilty.particular ?? "",
+      factor: bilty.factor ?? "",
+      unit: "box" as const,
+      totalUnit: bilty.quantity?.toString() ?? "",
+      totalQtyDestination: bilty.weightTotal?.toString() ?? "",
+      totalFare: bilty.totalFare?.toString() ?? "",
+      advanceReceived: bilty.advanceReceived?.toString() ?? "",
+      balanceRemaining: bilty.balanceReceivable?.toString() ?? "",
+    },
+  ];
+}
+
+function getRouteRowsFromDefaultValues(defaultValues?: Partial<BiltyFormValues>) {
+  if (defaultValues?.routeRows?.length) {
+    return defaultValues.routeRows;
+  }
+
+  return [createEmptyRouteRow()];
+}
+
+function getRouteRowsFromBilty(bilty: Bilty) {
+  if (bilty.routes?.length) {
+    return bilty.routes.map((route) => ({ destination: route.destination ?? "" }));
+  }
+
+  return [createEmptyRouteRow()];
+}
+
+export function getBiltyFormDefaults(defaultValues?: LegacyBiltyFormDefaults): DefaultValues<BiltyFormValues> {
   return {
     date: toInputDateValue(defaultValues?.date),
     biltyNumber: defaultValues?.biltyNumber ?? "",
@@ -303,18 +419,21 @@ export function getBiltyFormDefaults(defaultValues?: Partial<BiltyFormValues>): 
     origin: defaultValues?.origin ?? "",
     destination: defaultValues?.destination ?? "",
     route: defaultValues?.route ?? "",
+    status: defaultValues?.status ?? "CREATED",
     senderName: defaultValues?.senderName ?? "",
+    senderAddress: defaultValues?.senderAddress ?? "",
+    senderContactPerson: defaultValues?.senderContactPerson ?? "",
     senderPhoneNumber: formatPakPhoneNumber(defaultValues?.senderPhoneNumber),
     receiverName: defaultValues?.receiverName ?? "",
+    receiverAddress: defaultValues?.receiverAddress ?? "",
+    receiverContactPerson: defaultValues?.receiverContactPerson ?? "",
     receiverPhoneNumber: formatPakPhoneNumber(defaultValues?.receiverPhoneNumber),
-    serialNumber: defaultValues?.serialNumber ?? "",
-    particular: defaultValues?.particular ?? "",
-    factor: defaultValues?.factor ?? "",
-    quantity: defaultValues?.quantity ?? "",
-    weightTotal: defaultValues?.weightTotal ?? "",
-    totalFare: defaultValues?.totalFare ?? "",
-    advanceReceived: defaultValues?.advanceReceived ?? "",
-    balanceReceivable: defaultValues?.balanceReceivable ?? "",
+    termsConditions: defaultValues?.termsConditions ?? false,
+    preparedBy: defaultValues?.preparedBy ?? "",
+    verifiedBy: defaultValues?.verifiedBy ?? "",
+    approvedBy: defaultValues?.approvedBy ?? "",
+    goodsRows: getGoodsRowsFromDefaultValues(defaultValues),
+    routeRows: getRouteRowsFromDefaultValues(defaultValues),
     currency: defaultValues?.currency ?? "PKR",
     issueDateTime: toInputDateTimeValue(defaultValues?.issueDateTime),
     issuedBy: defaultValues?.issuedBy ?? "",
@@ -344,7 +463,7 @@ export function getBiltyFormDefaults(defaultValues?: Partial<BiltyFormValues>): 
     trailerTypeId: defaultValues?.trailerTypeId ?? "",
     trailerRegistrationNumber: defaultValues?.trailerRegistrationNumber ?? "",
     trailerChassisNumber: defaultValues?.trailerChassisNumber ?? "",
-    trailerAxleConfiguration: defaultValues?.trailerAxleConfiguration ?? "",
+    trailerAxleConfiguration: "",
     axleCount: defaultValues?.axleCount ?? "",
     trailerLength: defaultValues?.trailerLength ?? "",
     trailerTareWeight: defaultValues?.trailerTareWeight ?? "",
@@ -381,18 +500,21 @@ export function mapBiltyToFormValues(bilty?: Bilty): Partial<BiltyFormValues> | 
     origin: bilty.origin,
     destination: bilty.destination,
     route: bilty.route,
+    status: bilty.status ?? "CREATED",
     senderName: bilty.senderName,
+    senderAddress: bilty.senderAddress ?? "",
+    senderContactPerson: bilty.senderContactPerson ?? "",
     senderPhoneNumber: formatPakPhoneNumber(bilty.senderPhoneNumber),
     receiverName: bilty.receiverName,
+    receiverAddress: bilty.receiverAddress ?? "",
+    receiverContactPerson: bilty.receiverContactPerson ?? "",
     receiverPhoneNumber: formatPakPhoneNumber(bilty.receiverPhoneNumber),
-    serialNumber: bilty.serialNumber,
-    particular: bilty.particular,
-    factor: bilty.factor,
-    quantity: bilty.quantity?.toString(),
-    weightTotal: bilty.weightTotal?.toString(),
-    totalFare: bilty.totalFare?.toString(),
-    advanceReceived: bilty.advanceReceived?.toString(),
-    balanceReceivable: bilty.balanceReceivable?.toString(),
+    termsConditions: Boolean(bilty.termsConditions),
+    preparedBy: bilty.preparedBy ?? "",
+    verifiedBy: bilty.verifiedBy ?? "",
+    approvedBy: bilty.approvedBy ?? "",
+    goodsRows: getGoodsRowsFromBilty(bilty),
+    routeRows: getRouteRowsFromBilty(bilty),
     currency: bilty.currency,
     issueDateTime: bilty.issueDateTime,
     issuedBy: bilty.issuedBy,
@@ -422,7 +544,7 @@ export function mapBiltyToFormValues(bilty?: Bilty): Partial<BiltyFormValues> | 
     trailerTypeId: bilty.trailerDetail?.trailerTypeId ?? "",
     trailerRegistrationNumber: bilty.trailerDetail?.trailerRegistrationNumber ?? "",
     trailerChassisNumber: bilty.trailerDetail?.trailerChassisNumber ?? "",
-    trailerAxleConfiguration: bilty.trailerDetail?.axleConfiguration ?? "",
+    trailerAxleConfiguration: "",
     axleCount: bilty.trailerDetail?.axleCount?.toString() ?? "",
     trailerLength: bilty.trailerDetail?.trailerLength?.toString() ?? "",
     trailerTareWeight: bilty.trailerDetail?.tareWeight?.toString() ?? "",
@@ -447,6 +569,28 @@ export function mapBiltyToFormValues(bilty?: Bilty): Partial<BiltyFormValues> | 
 }
 
 export function transformBiltyFormValuesToPayload(values: BiltyFormValues, transportType?: NormalizedTransportType): CreateBiltyPayload {
+  const goods = values.goodsRows.map((row, index) => ({
+    srNo: Number(row.srNo || index + 1),
+    particular: row.particular.trim(),
+    factor: row.factor.trim(),
+    unit: row.unit,
+    totalUnit: Number(row.totalUnit),
+    totalQtyDestination: row.totalQtyDestination.trim(),
+    totalFare: Number(row.totalFare),
+    advanceReceived: Number(row.advanceReceived || 0),
+    balanceRemaining: Number(row.balanceRemaining || 0),
+    currency: values.currency,
+  }));
+  const routes = [
+    { destination: values.destination.trim() },
+    ...values.routeRows
+      .map((row) => row.destination.trim())
+      .filter(Boolean)
+      .filter((destination) => destination !== values.destination.trim())
+      .map((destination) => ({ destination })),
+  ];
+  const firstSerialNumber = goods.find((row) => row.srNo)?.srNo.toString();
+
   const payload: CreateBiltyPayload = {
     date: new Date(values.date).toISOString(),
     biltyNumber: values.biltyNumber.trim(),
@@ -455,19 +599,22 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
     origin: values.origin.trim(),
     destination: values.destination.trim(),
     route: values.route.trim() || undefined,
+    routes,
+    status: values.status.trim() || "CREATED",
     senderName: values.senderName.trim(),
+    senderAddress: values.senderAddress.trim(),
+    senderContactPerson: values.senderContactPerson.trim(),
     senderPhoneNumber: stripPakPhoneNumber(values.senderPhoneNumber),
     receiverName: values.receiverName.trim(),
+    receiverAddress: values.receiverAddress.trim(),
+    receiverContactPerson: values.receiverContactPerson.trim(),
     receiverPhoneNumber: stripPakPhoneNumber(values.receiverPhoneNumber),
-    serialNumber: values.serialNumber.trim() || undefined,
-    particular: values.particular.trim() || undefined,
-    factor: values.factor.trim() || undefined,
-    quantity: Number(values.quantity),
-    weightTotal: toOptionalNumber(values.weightTotal),
-    totalFare: Number(values.totalFare),
-    advanceReceived: toOptionalNumber(values.advanceReceived),
-    balanceReceivable: toOptionalNumber(values.balanceReceivable),
-    currency: values.currency,
+    termsConditions: values.termsConditions,
+    preparedBy: values.preparedBy.trim(),
+    verifiedBy: values.verifiedBy.trim(),
+    approvedBy: values.approvedBy.trim(),
+    serialNumber: firstSerialNumber || undefined,
+    goods,
     issueDateTime: new Date(values.issueDateTime).toISOString(),
     issuedBy: values.issuedBy.trim(),
     departureDateTime: new Date(values.departureDateTime).toISOString(),

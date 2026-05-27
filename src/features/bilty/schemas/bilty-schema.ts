@@ -3,7 +3,8 @@ import { z } from "zod";
 import { stripPakPhoneNumber } from "@/lib/utils/format";
 
 const currencyValues = ["PKR", "USD", "EUR"] as const;
-const factorValues = ["KG", "TON", "LITRE", "PIECE", "BAG", "BOX"] as const;
+const factorValues = ["KG", "TON", "GRAM", "MG", "LB", "OZ", "MAUND"] as const;
+const goodsUnitValues = ["box", "roll", "bales", "bottles"] as const;
 
 function isValidDateInput(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime());
@@ -30,6 +31,33 @@ function optionalPositiveNumber() {
     .refine((value) => !value || (!Number.isNaN(Number(value)) && Number(value) > 0), "Value must be a positive number.");
 }
 
+function optionalNonNegativeNumber() {
+  return z
+    .string()
+    .trim()
+    .refine((value) => !value || /^\d+(?:\.\d+)?$/.test(value), "Only numbers are allowed.")
+    .refine((value) => !value || (!Number.isNaN(Number(value)) && Number(value) >= 0), "Value cannot be negative.");
+}
+
+const goodsRowSchema = z.object({
+  srNo: z.string().trim().refine((value) => !value || /^\d+$/.test(value), "Only numbers are allowed."),
+  particular: z.string().trim().min(1, "Particular is required."),
+  factor: z
+    .string()
+    .trim()
+    .refine((value) => factorValues.includes(value as (typeof factorValues)[number]), "Factor is required."),
+  unit: z.enum(goodsUnitValues, { message: "Unit is required." }),
+  totalUnit: requiredPositiveNumber("Total unit is required."),
+  totalQtyDestination: z.string().trim().min(1, "Total qty destination is required."),
+  totalFare: requiredPositiveNumber("Total fare is required."),
+  advanceReceived: optionalNonNegativeNumber(),
+  balanceRemaining: z.string().trim(),
+});
+
+const routeRowSchema = z.object({
+  destination: z.string().trim(),
+});
+
 function optionalDateInput(message: string) {
   return z.string().trim().refine((value) => !value || isValidDateInput(value), message);
 }
@@ -42,27 +70,27 @@ export const biltySchema = z.object({
   origin: z.string().trim().min(1, "Origin is required."),
   destination: z.string().trim().min(1, "Destination is required."),
   route: z.string().trim(),
+  status: z.string().trim(),
   senderName: z.string().trim().min(1, "Sender name is required."),
+  senderAddress: z.string().trim().min(1, "Sender address is required."),
+  senderContactPerson: z.string().trim().min(1, "Sender contact person is required."),
   senderPhoneNumber: z
     .string()
     .trim()
     .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
   receiverName: z.string().trim().min(1, "Receiver name is required."),
+  receiverAddress: z.string().trim().min(1, "Receiver address is required."),
+  receiverContactPerson: z.string().trim().min(1, "Receiver contact person is required."),
   receiverPhoneNumber: z
     .string()
     .trim()
     .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
-  serialNumber: z.string().trim().refine((value) => !value || /^\d+$/.test(value), "Only numbers are allowed."),
-  particular: z.string().trim(),
-  factor: z
-    .string()
-    .trim()
-    .refine((value) => factorValues.includes(value as (typeof factorValues)[number]), "Factor is required."),
-  quantity: requiredPositiveNumber("Quantity is required."),
-  weightTotal: optionalPositiveNumber(),
-  totalFare: requiredPositiveNumber("Total fare is required."),
-  advanceReceived: optionalPositiveNumber(),
-  balanceReceivable: optionalPositiveNumber(),
+  termsConditions: z.boolean(),
+  preparedBy: z.string().trim().min(1, "Prepared by is required."),
+  verifiedBy: z.string().trim().min(1, "Verified by is required."),
+  approvedBy: z.string().trim().min(1, "Approved by is required."),
+  goodsRows: z.array(goodsRowSchema).min(1, "Add at least one goods row."),
+  routeRows: z.array(routeRowSchema),
   currency: z.enum(currencyValues, { message: "Currency is required." }),
   issueDateTime: z.string().trim().refine(isValidDateTimeInput, "Issue date & time is required."),
   issuedBy: z.string().trim().min(1, "Issued by is required."),
@@ -152,6 +180,37 @@ export const biltySchema = z.object({
       });
     }
   }
+
+  if (!values.termsConditions) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["termsConditions"],
+      message: "Terms and conditions must be accepted.",
+    });
+  }
+
+  values.goodsRows.forEach((row, index) => {
+    const totalFare = Number(row.totalFare || 0);
+    const advanceReceived = Number(row.advanceReceived || 0);
+
+    if (row.advanceReceived && advanceReceived > totalFare) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["goodsRows", index, "advanceReceived"],
+        message: "Received amount cannot be greater than total fare.",
+      });
+    }
+  });
+
+  values.routeRows.forEach((row, index) => {
+    if (row.destination && row.destination === values.origin.trim()) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "destination"],
+        message: "Route destination cannot match origin.",
+      });
+    }
+  });
 });
 
 export const biltyStatusSchema = z.object({

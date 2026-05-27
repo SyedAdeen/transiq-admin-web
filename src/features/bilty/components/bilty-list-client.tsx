@@ -15,7 +15,7 @@ import { useBiltiesQuery } from "@/features/bilty/hooks";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
-import { formatDate } from "@/lib/utils/format";
+import { formatDate, formatPakPhoneNumber } from "@/lib/utils/format";
 
 export function BiltyListClient() {
   const [search, setSearch] = useState("");
@@ -35,7 +35,12 @@ export function BiltyListClient() {
         [
           bilty.biltyNumber ?? "",
           bilty.driver?.name ?? "",
+          bilty.driver?.phoneNumber ?? "",
           bilty.vehicle?.vehicleNumber ?? "",
+          bilty.senderName ?? "",
+          bilty.receiverName ?? "",
+          bilty.senderAddress ?? "",
+          bilty.receiverAddress ?? "",
           bilty.origin,
           bilty.destination,
           bilty.status,
@@ -95,13 +100,15 @@ export function BiltyListClient() {
           />
         }
         columns={[
-          { key: "number", header: "Bilty number", render: (bilty) => bilty.biltyNumber ?? bilty.id.slice(0, 8) },
-          { key: "driver", header: "Driver", render: (bilty) => bilty.driver?.name ?? "N/A" },
-          { key: "vehicle", header: "Vehicle", render: (bilty) => bilty.vehicle?.vehicleNumber ?? "N/A" },
-          { key: "origin", header: "Origin", render: (bilty) => bilty.origin },
-          { key: "destination", header: "Destination", render: (bilty) => bilty.destination },
+          { key: "number", header: "Bilty No", render: (bilty) => bilty.biltyNumber ?? bilty.id.slice(0, 8) },
+          { key: "date", header: "Date", render: (bilty) => formatDate(bilty.date ?? bilty.createdAt) },
+          { key: "senderName", header: "Sender name", render: (bilty) => bilty.senderName ?? "N/A" },
+          { key: "receiverName", header: "Receiver name", render: (bilty) => bilty.receiverName ?? "N/A" },
+          { key: "fromTo", header: "From - To", render: (bilty) => <RouteText from={bilty.senderAddress ?? bilty.senderName} to={bilty.receiverAddress ?? bilty.receiverName} /> },
+          { key: "dispatch", header: "Dispatch from - Destination", render: (bilty) => <RouteText from={bilty.origin} to={bilty.destination} /> },
+          { key: "driver", header: "Driver name", render: (bilty) => bilty.driver?.name ?? "N/A" },
+          { key: "driverMobile", header: "Driver Mobile", render: (bilty) => formatPakPhoneNumber(bilty.driver?.phoneNumber) || "N/A" },
           { key: "status", header: "Status", render: (bilty) => <StatusBadge status={bilty.status} /> },
-          { key: "createdAt", header: "Created at", render: (bilty) => formatDate(bilty.createdAt) },
           {
             key: "actions",
             header: "Actions",
@@ -114,5 +121,16 @@ export function BiltyListClient() {
         ]}
       />
     </div>
+  );
+}
+
+function RouteText({ from, to }: { from?: string | null; to?: string | null }) {
+  const fromValue = from?.trim() || "N/A";
+  const toValue = to?.trim() || "N/A";
+
+  return (
+    <span className="whitespace-nowrap">
+      {fromValue} - {toValue}
+    </span>
   );
 }
