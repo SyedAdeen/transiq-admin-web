@@ -4,6 +4,8 @@ import { apiClient } from "@/lib/axios/client";
 import { unwrapApiData } from "@/types/api";
 
 import type { Bilty, BiltyNextNumber, CreateBiltyPayload, TransportDetailsOptions, UpdateBiltyStatusPayload } from "@/features/bilty/types";
+import type { Driver } from "@/features/drivers/types";
+import type { Vehicle } from "@/features/vehicles/types";
 
 export async function getBilties() {
   const response = await apiClient.get("/bilty");
@@ -23,6 +25,16 @@ export async function createBilty(payload: CreateBiltyPayload) {
 export async function getNextBiltyNumber() {
   const response = await apiClient.get("/bilty/next-number");
   return unwrapApiData<BiltyNextNumber>(response.data);
+}
+
+export async function getAvailableBiltyDrivers() {
+  const response = await apiClient.get("/bilty/available-drivers");
+  return unwrapApiData<Driver[]>(response.data);
+}
+
+export async function getAvailableBiltyVehicles() {
+  const response = await apiClient.get("/bilty/available-vehicles");
+  return unwrapApiData<Vehicle[]>(response.data);
 }
 
 export async function getTransportDetailsOptions() {

@@ -2,7 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createBilty, getBilties, getBilty, getNextBiltyNumber, getTransportDetailsOptions, updateBiltyStatus } from "@/features/bilty/api";
+import {
+  createBilty,
+  getAvailableBiltyDrivers,
+  getAvailableBiltyVehicles,
+  getBilties,
+  getBilty,
+  getNextBiltyNumber,
+  getTransportDetailsOptions,
+  updateBiltyStatus,
+} from "@/features/bilty/api";
 import type { CreateBiltyPayload, UpdateBiltyStatusPayload } from "@/features/bilty/types";
 import { queryKeys } from "@/lib/constants/query-keys";
 
@@ -36,6 +45,20 @@ export function useNextBiltyNumberQuery() {
   return useQuery({
     queryKey: queryKeys.bilty.nextNumber,
     queryFn: getNextBiltyNumber,
+  });
+}
+
+export function useAvailableBiltyDriversQuery() {
+  return useQuery({
+    queryKey: queryKeys.bilty.availableDrivers,
+    queryFn: getAvailableBiltyDrivers,
+  });
+}
+
+export function useAvailableBiltyVehiclesQuery() {
+  return useQuery({
+    queryKey: queryKeys.bilty.availableVehicles,
+    queryFn: getAvailableBiltyVehicles,
   });
 }
 

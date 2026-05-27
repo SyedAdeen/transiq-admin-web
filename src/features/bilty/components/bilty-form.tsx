@@ -11,10 +11,10 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { useDriversQuery } from "@/features/drivers/hooks";
-import { useVehiclesQuery } from "@/features/vehicles/hooks";
-import { useTransportDetailsOptionsQuery } from "@/features/bilty/hooks";
+import { useAvailableBiltyDriversQuery, useAvailableBiltyVehiclesQuery, useTransportDetailsOptionsQuery } from "@/features/bilty/hooks";
 import { biltySchema, type BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
+import type { Driver } from "@/features/drivers/types";
+import type { Vehicle } from "@/features/vehicles/types";
 import {
   biltyCurrencyOptions,
   biltyFactorOptions,
@@ -33,19 +33,41 @@ import { formatPakPhoneNumber } from "@/lib/utils/format";
 
 const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
 
+function mergeCurrentOption<T extends { id: string }>(options: T[] | undefined, currentOption: T | null | undefined, currentId?: string) {
+  const availableOptions = options ?? [];
+
+  if (!currentOption || currentOption.id !== currentId || availableOptions.some((option) => option.id === currentOption.id)) {
+    return availableOptions;
+  }
+
+  return [currentOption, ...availableOptions];
+}
+
+function getDriverOptionLabel(driver: Driver) {
+  return driver.name;
+}
+
+function getVehicleOptionLabel(vehicle: Vehicle) {
+  return vehicle.vehicleNumber;
+}
+
 export function BiltyForm({
   defaultValues,
+  currentDriver,
+  currentVehicle,
   onSubmit,
   loading,
   submitLabel = "Create bilty",
 }: {
   defaultValues?: Partial<BiltyFormValues>;
+  currentDriver?: Driver | null;
+  currentVehicle?: Vehicle | null;
   onSubmit: (values: BiltyFormValues, transportType?: NormalizedTransportType) => Promise<void>;
   loading?: boolean;
   submitLabel?: string;
 }) {
-  const driversQuery = useDriversQuery();
-  const vehiclesQuery = useVehiclesQuery();
+  const driversQuery = useAvailableBiltyDriversQuery();
+  const vehiclesQuery = useAvailableBiltyVehiclesQuery();
   const transportOptionsQuery = useTransportDetailsOptionsQuery();
   const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
   const [draggedGoodsRowIndex, setDraggedGoodsRowIndex] = useState<number | null>(null);
@@ -58,8 +80,10 @@ export function BiltyForm({
   const watchedGoodsRows = useWatch({ control: form.control, name: "goodsRows" });
   const watchedContainerTypeId = useWatch({ control: form.control, name: "containerTypeId" });
   const watchedTrailerTypeId = useWatch({ control: form.control, name: "trailerTypeId" });
-  const selectedDriver = (driversQuery.data ?? []).find((driver) => driver.id === watchedDriverId);
-  const selectedVehicle = (vehiclesQuery.data ?? []).find((vehicle) => vehicle.id === watchedVehicleId);
+  const driverOptions = mergeCurrentOption(driversQuery.data, currentDriver, watchedDriverId);
+  const vehicleOptions = mergeCurrentOption(vehiclesQuery.data, currentVehicle, watchedVehicleId);
+  const selectedDriver = driverOptions.find((driver) => driver.id === watchedDriverId);
+  const selectedVehicle = vehicleOptions.find((vehicle) => vehicle.id === watchedVehicleId);
   const selectedTransportType = normalizeTransportType(selectedVehicle?.type);
   const transportOptions = transportOptionsQuery.data;
   const goodsRows = useFieldArray({
@@ -207,9 +231,9 @@ export function BiltyForm({
           <FormField label="Vehicle" htmlFor="vehicleId" error={form.formState.errors.vehicleId?.message} required>
             <Select id="vehicleId" {...form.register("vehicleId")} disabled={vehiclesQuery.isLoading}>
               <option value="">Select vehicle</option>
-              {(vehiclesQuery.data ?? []).map((vehicle) => (
+              {vehicleOptions.map((vehicle) => (
                 <option key={vehicle.id} value={vehicle.id}>
-                  {vehicle.vehicleNumber}
+                  {getVehicleOptionLabel(vehicle)}
                 </option>
               ))}
             </Select>
@@ -217,9 +241,9 @@ export function BiltyForm({
           <FormField label="Driver" htmlFor="driverId" error={form.formState.errors.driverId?.message} required>
             <Select id="driverId" {...form.register("driverId")} disabled={driversQuery.isLoading}>
               <option value="">Select driver</option>
-              {(driversQuery.data ?? []).map((driver) => (
+              {driverOptions.map((driver) => (
                 <option key={driver.id} value={driver.id}>
-                  {driver.name}
+                  {getDriverOptionLabel(driver)}
                 </option>
               ))}
             </Select>

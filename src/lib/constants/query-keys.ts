@@ -15,6 +15,8 @@ export const queryKeys = {
   },
   bilty: {
     all: ["bilty"] as const,
+    availableDrivers: ["bilty", "available-drivers"] as const,
+    availableVehicles: ["bilty", "available-vehicles"] as const,
     detail: (id: string) => ["bilty", id] as const,
     nextNumber: ["bilty", "next-number"] as const,
   },

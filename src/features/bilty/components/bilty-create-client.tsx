@@ -11,14 +11,13 @@ import { useCreateBiltyMutation, useNextBiltyNumberQuery } from "@/features/bilt
 import type { BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
 import { transformBiltyFormValuesToPayload, type NormalizedTransportType } from "@/features/bilty/utils/bilty-form";
 import { APP_ROUTES } from "@/lib/constants/routes";
-import { useToastError } from "@/hooks/use-toast-error";
+import { getErrorMessage } from "@/lib/utils/errors";
 
 export function BiltyCreateClient() {
   const router = useRouter();
   const mutation = useCreateBiltyMutation();
   const nextNumberQuery = useNextBiltyNumberQuery();
   const { pushToast } = useToast();
-  const showError = useToastError();
   const defaultValues = useMemo(
     () => ({ biltyNumber: nextNumberQuery.data?.biltyNumber ?? "" }),
     [nextNumberQuery.data?.biltyNumber],
@@ -30,7 +29,7 @@ export function BiltyCreateClient() {
       pushToast({ title: "Bilty created", tone: "success" });
       router.push(APP_ROUTES.bilty);
     } catch (error) {
-      showError(error, "Unable to create bilty");
+      pushToast({ title: getErrorMessage(error, "Unable to create bilty"), tone: "error" });
     }
   }
 
