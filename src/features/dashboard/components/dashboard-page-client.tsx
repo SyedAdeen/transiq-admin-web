@@ -16,28 +16,12 @@ import {
   extractStatusDistribution,
   extractSummarySections,
   type DashboardBiltyRow,
+  type DashboardSection,
+  type DashboardStatusItem,
 } from "@/features/dashboard/utils/overview";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate } from "@/lib/utils/format";
-
-const quickLinks = [
-  {
-    title: "Drivers",
-    description: "Manage driver records and assignment readiness.",
-    href: APP_ROUTES.drivers,
-  },
-  {
-    title: "Vehicles",
-    description: "Review fleet availability and pairing coverage.",
-    href: APP_ROUTES.vehicles,
-  },
-  {
-    title: "Bilty",
-    description: "Track shipment creation, movement, and delivery flow.",
-    href: APP_ROUTES.bilty,
-  },
-];
 
 export function DashboardPageClient() {
   const overviewQuery = useDashboardOverviewQuery();
@@ -64,57 +48,17 @@ export function DashboardPageClient() {
         description="Live logistics analytics for fleet readiness, shipment status, and recent movement activity."
       />
 
-      {summarySections.length ? (
-        <section className="grid gap-4 xl:grid-cols-3">
-          {summarySections.map((section) => (
-            <Card key={section.title}>
-              <h2 className="text-lg font-semibold text-slate-950">{section.title}</h2>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                {section.metrics.map((metric) => (
-                  <Metric key={metric.label} label={metric.label} value={metric.value} />
-                ))}
-              </div>
-            </Card>
-          ))}
-        </section>
-      ) : (
-        <EmptyState
-          title="No dashboard totals available"
-          description="The dashboard endpoint responded without summary values to display yet."
-        />
-      )}
-
-      <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+      <section className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
         <Card>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-950">Bilty status distribution</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                A quick breakdown of shipment statuses based on the values returned by the dashboard API.
-              </p>
-            </div>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-950">Bilty pipeline</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Status mix across created, in-transit, and delivered shipment records.
+            </p>
           </div>
 
           {statusDistribution.length ? (
-            <div className="mt-6 space-y-4">
-              {statusDistribution.map((item) => (
-                <div key={item.label} className="space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <StatusBadge status={item.label} />
-                      <span className="text-sm text-slate-600">{item.percentage}% of tracked statuses</span>
-                    </div>
-                    <span className="text-sm font-semibold text-slate-950">{item.value}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--color-primary)] transition-[width] duration-300"
-                      style={{ width: `${Math.max(item.percentage, item.value > 0 ? 8 : 0)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <StatusDistributionChart items={statusDistribution} />
           ) : (
             <div className="mt-6">
               <EmptyState
@@ -126,18 +70,11 @@ export function DashboardPageClient() {
         </Card>
 
         <Card>
-          <h2 className="text-lg font-semibold text-slate-950">Quick access</h2>
-          <div className="mt-5 space-y-4">
-            {quickLinks.map((item) => (
-              <div key={item.title} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
-                <p className="text-sm font-semibold text-[var(--color-primary)]">{item.title}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{item.description}</p>
-                <Link href={item.href} className="mt-4 inline-flex text-sm font-semibold text-slate-950">
-                  Open module
-                </Link>
-              </div>
-            ))}
-          </div>
+          <h2 className="text-lg font-semibold text-slate-950">Resource readiness</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Assignment and utilization signals for drivers and vehicles.
+          </p>
+          <ResourceReadinessChart sections={summarySections} />
         </Card>
       </section>
 
@@ -168,6 +105,105 @@ export function DashboardPageClient() {
           emptyDescription="The dashboard response does not currently include active or in-transit bilty records."
         />
       </section>
+    </div>
+  );
+}
+
+function StatusDistributionChart({ items }: { items: DashboardStatusItem[] }) {
+  const total = items.reduce((sum, item) => sum + item.value, 0);
+
+  return (
+    <div className="mt-6 space-y-5">
+      <div className="flex h-4 overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
+        {items.map((item) => (
+          <div
+            key={item.label}
+            className={getStatusBarClassName(item.label)}
+            style={{ width: `${total > 0 ? (item.value / total) * 100 : 0}%` }}
+            title={`${item.label}: ${item.value}`}
+          />
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {items.map((item) => (
+          <div key={item.label} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <StatusBadge status={item.label} />
+              <span className="text-sm font-semibold text-slate-950">{item.value}</span>
+            </div>
+            <p className="mt-3 text-xs font-medium text-slate-500">{item.percentage}% of tracked bilties</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ResourceReadinessChart({ sections }: { sections: DashboardSection[] }) {
+  const driverTotal = getMetricValue(sections, "Driver totals", "Total drivers");
+  const driverAssigned = getMetricValue(sections, "Driver totals", "Assigned drivers");
+  const driverActive = getMetricValue(sections, "Driver totals", "Active drivers");
+  const vehicleTotal = getMetricValue(sections, "Vehicle totals", "Total vehicles");
+  const vehicleAssigned = getMetricValue(sections, "Vehicle totals", "Assigned vehicles");
+  const vehiclesInUse = getMetricValue(sections, "Vehicle totals", "In-use vehicles");
+  const rows = [
+    {
+      label: "Drivers assigned",
+      value: driverAssigned,
+      total: driverTotal,
+      className: "bg-[var(--color-primary)]",
+    },
+    {
+      label: "Active drivers",
+      value: driverActive,
+      total: driverTotal,
+      className: "bg-emerald-500",
+    },
+    {
+      label: "Vehicles assigned",
+      value: vehicleAssigned,
+      total: vehicleTotal,
+      className: "bg-sky-500",
+    },
+    {
+      label: "Vehicles in use",
+      value: vehiclesInUse,
+      total: vehicleTotal,
+      className: "bg-amber-500",
+    },
+  ].filter((row) => row.total > 0);
+
+  if (!rows.length) {
+    return (
+      <div className="mt-6">
+        <EmptyState
+          title="No readiness data available"
+          description="The dashboard response does not include driver or vehicle totals yet."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6 space-y-5">
+      {rows.map((row) => {
+        const percentage = Math.round((row.value / row.total) * 100);
+
+        return (
+          <div key={row.label} className="space-y-2">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="font-medium text-slate-700">{row.label}</span>
+              <span className="font-semibold text-slate-950">
+                {row.value}/{row.total}
+              </span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
+              <div className={`h-full rounded-full ${row.className}`} style={{ width: `${percentage}%` }} />
+            </div>
+            <p className="text-xs font-medium text-slate-500">{percentage}%</p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -214,12 +250,29 @@ function BiltyTable({
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</p>
-      <p className="mt-3 text-2xl font-semibold text-slate-950">{value}</p>
-    </div>
-  );
+function getMetricValue(sections: DashboardSection[], sectionTitle: string, metricLabel: string) {
+  return sections.find((section) => section.title === sectionTitle)?.metrics.find((metric) => metric.label === metricLabel)?.value ?? 0;
+}
+
+function getStatusBarClassName(status: string) {
+  const normalized = status.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  if (normalized.includes("cancel")) {
+    return "bg-rose-500";
+  }
+
+  if (normalized.includes("transit")) {
+    return "bg-sky-500";
+  }
+
+  if (normalized.includes("deliver")) {
+    return "bg-emerald-500";
+  }
+
+  if (normalized.includes("created")) {
+    return "bg-amber-500";
+  }
+
+  return "bg-slate-400";
 }
 

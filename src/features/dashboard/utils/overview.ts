@@ -157,8 +157,16 @@ export function extractSummarySections(overview: DashboardOverview): DashboardSe
 }
 
 export function extractStatusDistribution(overview: DashboardOverview): DashboardStatusItem[] {
-  const section = findSection(overview, statusSectionAliases);
-  const values = section ? numericEntries(section) : [];
+  const arrayValues = findArray(overview, statusSectionAliases)
+    .map((item) => {
+      const label = readString(item, ["status", "label", "name"]);
+      const value = findNumber(item, ["count", "value", "total"]);
+
+      return label && value !== undefined ? ([label, value] as const) : undefined;
+    })
+    .filter((entry): entry is readonly [string, number] => Boolean(entry));
+  const section = arrayValues.length ? undefined : findSection(overview, statusSectionAliases);
+  const values = arrayValues.length ? arrayValues : section ? numericEntries(section) : [];
   const filteredValues = values.filter(([key]) => !ignoredStatusKeys.includes(normalizeKey(key)));
 
   if (!filteredValues.length) {
