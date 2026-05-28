@@ -198,7 +198,7 @@ export function RegisterForm() {
             </p>
           </div>
 
-          <FormField label="OTP" htmlFor="otp-0" error={otpError} hint="For now, use the hardcoded OTP shared for testing.">
+          <FormField label="OTP" htmlFor="otp-0" error={otpError}>
             <div className="grid grid-cols-4 gap-3">
               {otpDigits.map((digit, index) => (
                 <Input
