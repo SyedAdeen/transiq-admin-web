@@ -19,6 +19,7 @@ import {
   biltyCurrencyOptions,
   biltyFactorOptions,
   biltyGoodsUnitOptions,
+  biltyTermsConditions,
   createEmptyGoodsRow,
   createEmptyRouteRow,
   getBiltyFormDefaults,
@@ -857,10 +858,17 @@ export function BiltyForm({
 
       <div className="space-y-4">
         <FormField label="Terms & conditions" htmlFor="termsConditions" error={form.formState.errors.termsConditions?.message} required>
-          <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
-            <input id="termsConditions" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("termsConditions")} />
-            <span>Accepted</span>
-          </label>
+          <div className="space-y-3">
+            <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
+              {biltyTermsConditions.map((term) => (
+                <li key={term}>{term}</li>
+              ))}
+            </ul>
+            <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
+              <input id="termsConditions" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("termsConditions")} />
+              <span>Accepted</span>
+            </label>
+          </div>
         </FormField>
         </div>
 

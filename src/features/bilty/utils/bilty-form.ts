@@ -26,6 +26,12 @@ export const biltyGoodsUnitOptions = [
   { label: "Bottles", value: "bottles" },
 ] as const;
 
+export const biltyTermsConditions = [
+  "Goods details, route, driver, and vehicle information must be verified before dispatch.",
+  "The sender is responsible for declaring accurate goods quantity, fare, and delivery destination.",
+  "The transporter is not liable for delays caused by road closures, official checks, weather, or incomplete documentation.",
+] as const;
+
 const defaultBiltyCompanyName = "Transiq";
 
 const emptyGoodsRow = {
