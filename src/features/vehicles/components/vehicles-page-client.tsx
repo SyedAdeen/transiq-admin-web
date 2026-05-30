@@ -140,7 +140,7 @@ export function VehiclesPageClient() {
           { key: "fuelType", header: "Fuel type", render: (vehicle) => vehicle.fuelType ?? "N/A" },
           {
             key: "assignedBilty",
-            header: "Assigned bilty number",
+            header: "Bilty number",
             render: (vehicle) => getLatestActiveBilty(vehicle)?.biltyNumber ?? "N/A",
           },
           {

@@ -122,7 +122,7 @@ export function DriversPageClient() {
           { key: "employeeCode", header: "Emp code", render: (driver) => driver.employeeCode || "N/A" },
           {
             key: "approvedVehicleTypes",
-            header: "Approved vehicle types",
+            header: "Approved vehicle",
             render: (driver) => driver.approvedVehicleTypes?.length ? driver.approvedVehicleTypes.join(", ") : "N/A",
           },
           {

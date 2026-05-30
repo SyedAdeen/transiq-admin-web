@@ -137,8 +137,24 @@ export function BiltyForm({
     });
   }, [form, watchedGoodsRows]);
 
-  function setGoodsNumericValue(index: number, field: "srNo" | "totalUnit" | "totalFare" | "advanceReceived", value: string) {
+  function setGoodsNumericValue(index: number, field: "totalUnit" | "totalFare" | "advanceReceived", value: string) {
     form.setValue(`goodsRows.${index}.${field}`, keepDigitsOnly(value), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  }
+
+  function reindexGoodsRows() {
+    form.getValues("goodsRows").forEach((_, index) => {
+      form.setValue(`goodsRows.${index}.srNo`, String(index + 1), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    });
+  }
+
+  function setGoodsWeightValue(index: number, value: string) {
+    form.setValue(`goodsRows.${index}.weight`, keepNumericInput(value), {
       shouldDirty: true,
       shouldValidate: true,
     });
@@ -146,11 +162,20 @@ export function BiltyForm({
 
   function addGoodsRow(focus = true) {
     const nextIndex = goodsRows.fields.length;
-    goodsRows.append(createEmptyGoodsRow());
+    goodsRows.append({ ...createEmptyGoodsRow(), srNo: String(nextIndex + 1) });
 
     if (focus) {
-      window.setTimeout(() => form.setFocus(`goodsRows.${nextIndex}.srNo`), 0);
+      window.setTimeout(() => form.setFocus(`goodsRows.${nextIndex}.particular`), 0);
     }
+  }
+
+  function removeGoodsRow(index: number) {
+    if (goodsRows.fields.length === 1) {
+      return;
+    }
+
+    goodsRows.remove(index);
+    window.setTimeout(reindexGoodsRows, 0);
   }
 
   function handleLastGoodsInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>, index: number) {
@@ -174,6 +199,7 @@ export function BiltyForm({
     }
 
     goodsRows.move(draggedGoodsRowIndex, targetIndex);
+    window.setTimeout(reindexGoodsRows, 0);
     setDraggedGoodsRowIndex(null);
   }
 
@@ -657,14 +683,15 @@ export function BiltyForm({
             }
           }}
         >
-          <table className="min-w-[1320px] w-full border-collapse text-sm">
+          <table className="min-w-[1440px] w-full border-collapse text-sm">
             <thead className="bg-[var(--color-surface-muted)] text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
               <tr>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Sr.</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Particular</th>
-                <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Factor</th>
-                <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Unit</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Total unit</th>
+                <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Unit</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Weight</th>
+                <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Factor</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Destination</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Total fare</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Received</th>
@@ -686,16 +713,47 @@ export function BiltyForm({
                   <td className="border-b border-[var(--color-border)] p-2 align-top">
                     <Input
                       inputMode="numeric"
-                      className="h-10"
-                      {...form.register(`goodsRows.${index}.srNo`, {
-                        onChange: (event) => setGoodsNumericValue(index, "srNo", event.target.value),
-                      })}
+                      className="h-10 bg-[var(--color-surface-muted)]"
+                      readOnly
+                      {...form.register(`goodsRows.${index}.srNo`)}
                     />
                     <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.srNo?.message} />
                   </td>
                   <td className="min-w-64 border-b border-[var(--color-border)] p-2 align-top">
                     <Input className="h-10" {...form.register(`goodsRows.${index}.particular`)} />
                     <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.particular?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      inputMode="numeric"
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.totalUnit`, {
+                        onChange: (event) => setGoodsNumericValue(index, "totalUnit", event.target.value),
+                      })}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalUnit?.message} />
+                  </td>
+                  <td className="min-w-36 border-b border-[var(--color-border)] p-2 align-top">
+                    <Select className="h-10" {...form.register(`goodsRows.${index}.unit`)}>
+                      <option value="">Select</option>
+                      {biltyGoodsUnitOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.unit?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      inputMode="decimal"
+                      pattern="[0-9.]*"
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.weight`, {
+                        onChange: (event) => setGoodsWeightValue(index, event.target.value),
+                      })}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.weight?.message} />
                   </td>
                   <td className="min-w-36 border-b border-[var(--color-border)] p-2 align-top">
                     <Select className="h-10" {...form.register(`goodsRows.${index}.factor`)}>
@@ -707,26 +765,6 @@ export function BiltyForm({
                       ))}
                     </Select>
                     <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.factor?.message} />
-                  </td>
-                  <td className="min-w-36 border-b border-[var(--color-border)] p-2 align-top">
-                    <Select className="h-10" {...form.register(`goodsRows.${index}.unit`)}>
-                      {biltyGoodsUnitOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.unit?.message} />
-                  </td>
-                  <td className="border-b border-[var(--color-border)] p-2 align-top">
-                    <Input
-                      inputMode="numeric"
-                      className="h-10"
-                      {...form.register(`goodsRows.${index}.totalUnit`, {
-                        onChange: (event) => setGoodsNumericValue(index, "totalUnit", event.target.value),
-                      })}
-                    />
-                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalUnit?.message} />
                   </td>
                   <td className="border-b border-[var(--color-border)] p-2 align-top">
                     <Input
@@ -776,7 +814,7 @@ export function BiltyForm({
                       type="button"
                       variant="secondary"
                       className="h-10 px-3 py-0"
-                      onClick={() => goodsRows.fields.length > 1 && goodsRows.remove(index)}
+                      onClick={() => removeGoodsRow(index)}
                       disabled={goodsRows.fields.length === 1}
                     >
                       Remove
@@ -787,7 +825,7 @@ export function BiltyForm({
             </tbody>
             <tfoot className="bg-[var(--color-surface-muted)] font-semibold text-slate-800">
               <tr>
-                <td className="px-3 py-3" colSpan={6}>Totals</td>
+                <td className="px-3 py-3" colSpan={7}>Totals</td>
                 <td className="px-3 py-3">{goodsTotals.totalFare || ""}</td>
                 <td className="px-3 py-3">{goodsTotals.advanceReceived || ""}</td>
                 <td className="px-3 py-3">{goodsTotals.balanceRemaining || ""}</td>

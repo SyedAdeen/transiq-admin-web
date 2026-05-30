@@ -1,6 +1,6 @@
 import type { DefaultValues } from "react-hook-form";
 
-import type { Bilty, BiltyCurrency, BiltyTransportDetailsPayload, CreateBiltyPayload } from "@/features/bilty/types";
+import type { Bilty, BiltyCurrency, BiltyGoodsUnit, BiltyTransportDetailsPayload, CreateBiltyPayload } from "@/features/bilty/types";
 import type { BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
 import { formatPakPhoneNumber, stripPakPhoneNumber } from "@/lib/utils/format";
 
@@ -13,7 +13,7 @@ export const biltyFactorOptions = [
   { label: "KG", value: "KG" },
   { label: "Ton", value: "TON" },
   { label: "Gram", value: "GRAM" },
-  { label: "Milligram", value: "MG" },
+  { label: "Litres", value: "LITRE" },
   { label: "Pound", value: "LB" },
   { label: "Ounce", value: "OZ" },
   { label: "Maund", value: "MAUND" },
@@ -24,6 +24,7 @@ export const biltyGoodsUnitOptions = [
   { label: "Roll", value: "roll" },
   { label: "Bales", value: "bales" },
   { label: "Bottles", value: "bottles" },
+  { label: "Pieces", value: "pieces" },
 ] as const;
 
 export const biltyTermsConditions = [
@@ -35,11 +36,12 @@ export const biltyTermsConditions = [
 const defaultBiltyCompanyName = "Transiq";
 
 const emptyGoodsRow = {
-  srNo: "",
+  srNo: "1",
   particular: "",
   factor: "",
-  unit: "box" as const,
+  unit: "",
   totalUnit: "",
+  weight: "",
   totalQtyDestination: "",
   totalFare: "",
   advanceReceived: "",
@@ -339,7 +341,10 @@ export function createEmptyRouteRow() {
 
 function getGoodsRowsFromDefaultValues(defaultValues?: LegacyBiltyFormDefaults) {
   if (defaultValues?.goodsRows?.length) {
-    return defaultValues.goodsRows;
+    return defaultValues.goodsRows.map((row, index) => ({
+      ...row,
+      srNo: String(index + 1),
+    }));
   }
 
   if (
@@ -354,11 +359,12 @@ function getGoodsRowsFromDefaultValues(defaultValues?: LegacyBiltyFormDefaults) 
   ) {
     return [
       {
-        srNo: defaultValues.serialNumber ?? "",
+        srNo: "1",
         particular: defaultValues.particular ?? "",
         factor: defaultValues.factor ?? "",
-        unit: "box" as const,
+        unit: "",
         totalUnit: defaultValues.quantity ?? "",
+        weight: "",
         totalQtyDestination: defaultValues.weightTotal ?? "",
         totalFare: defaultValues.totalFare ?? "",
         advanceReceived: defaultValues.advanceReceived ?? "",
@@ -372,12 +378,13 @@ function getGoodsRowsFromDefaultValues(defaultValues?: LegacyBiltyFormDefaults) 
 
 function getGoodsRowsFromBilty(bilty: Bilty) {
   if (bilty.goods?.length) {
-    return bilty.goods.map((item) => ({
-      srNo: item.srNo?.toString() ?? "",
+    return bilty.goods.map((item, index) => ({
+      srNo: String(index + 1),
       particular: item.particular ?? "",
       factor: item.factor ?? "",
-      unit: item.unit ?? "box",
+      unit: item.unit ?? "",
       totalUnit: item.totalUnit?.toString() ?? "",
+      weight: item.weight?.toString() ?? "",
       totalQtyDestination: item.totalQtyDestination ?? "",
       totalFare: item.totalFare?.toString() ?? "",
       advanceReceived: item.advanceReceived?.toString() ?? "",
@@ -387,11 +394,12 @@ function getGoodsRowsFromBilty(bilty: Bilty) {
 
   return [
     {
-      srNo: bilty.serialNumber ?? "",
+      srNo: "1",
       particular: bilty.particular ?? "",
       factor: bilty.factor ?? "",
-      unit: "box" as const,
+      unit: "",
       totalUnit: bilty.quantity?.toString() ?? "",
+      weight: "",
       totalQtyDestination: bilty.weightTotal?.toString() ?? "",
       totalFare: bilty.totalFare?.toString() ?? "",
       advanceReceived: bilty.advanceReceived?.toString() ?? "",
@@ -578,9 +586,10 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
   const goods = values.goodsRows.map((row, index) => ({
     srNo: Number(row.srNo || index + 1),
     particular: row.particular.trim(),
-    factor: row.factor.trim(),
-    unit: row.unit,
     totalUnit: Number(row.totalUnit),
+    unit: row.unit as BiltyGoodsUnit,
+    weight: row.weight.trim() ? Number(row.weight) : null,
+    factor: row.factor.trim(),
     totalQtyDestination: row.totalQtyDestination.trim(),
     totalFare: Number(row.totalFare),
     advanceReceived: Number(row.advanceReceived || 0),

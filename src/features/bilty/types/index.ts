@@ -3,7 +3,7 @@ import type { Vehicle } from "@/features/vehicles/types";
 
 export type BiltyStatus = "CREATED" | "IN_TRANSIT" | "DELIVERED" | "CANCELLED" | string;
 export type BiltyCurrency = "PKR" | "USD" | "EUR";
-export type BiltyGoodsUnit = "box" | "roll" | "bales" | "bottles";
+export type BiltyGoodsUnit = "box" | "roll" | "bales" | "bottles" | "pieces";
 
 export type BiltyNextNumber = {
   biltyNumber: string;
@@ -181,6 +181,7 @@ export type BiltyGoods = {
   factor: string;
   unit: BiltyGoodsUnit;
   totalUnit: number;
+  weight?: number | null;
   totalQtyDestination: string;
   totalFare: number;
   advanceReceived: number;

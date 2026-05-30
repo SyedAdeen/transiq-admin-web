@@ -305,6 +305,7 @@ function getLegacyGoods(bilty: Bilty): BiltyGoods[] {
       factor: bilty.factor ?? "N/A",
       unit: "box",
       totalUnit: bilty.quantity ?? 0,
+      weight: null,
       totalQtyDestination: bilty.destination ?? "N/A",
       totalFare: bilty.totalFare ?? 0,
       advanceReceived: bilty.advanceReceived ?? 0,
@@ -334,14 +335,15 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
     <div className="space-y-3">
       <h2 className="text-base font-semibold text-slate-950">Goods</h2>
       <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-white">
-        <table className="min-w-[1040px] w-full border-collapse text-sm">
+        <table className="min-w-[1160px] w-full border-collapse text-sm">
           <thead className="bg-[var(--color-surface-muted)] text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Sr.</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Particular</th>
-              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Factor</th>
-              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Unit</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Total Unit</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Unit</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Weight</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Factor</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Destination</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Total Fare</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Advance</th>
@@ -353,9 +355,10 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
               <tr key={row.id ?? `${row.srNo}-${index}`}>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.srNo}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 font-medium text-slate-900">{row.particular}</td>
-                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.factor}</td>
-                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.unit}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatNumber(row.totalUnit)}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.unit}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatNumber(row.weight)}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.factor}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.totalQtyDestination || "N/A"}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatBiltyCurrencyAmount(row.totalFare, row.currency)}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatBiltyCurrencyAmount(row.advanceReceived, row.currency)}</td>
@@ -365,7 +368,7 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
           </tbody>
           <tfoot className="bg-[var(--color-surface-muted)] font-semibold text-slate-900">
             <tr>
-              <td className="px-3 py-3" colSpan={6}>Totals</td>
+              <td className="px-3 py-3" colSpan={7}>Totals</td>
               <td className="px-3 py-3">{formatBiltyCurrencyAmount(totals.totalFare, currency)}</td>
               <td className="px-3 py-3">{formatBiltyCurrencyAmount(totals.advanceReceived, currency)}</td>
               <td className="px-3 py-3">{formatBiltyCurrencyAmount(totals.balanceRemaining, currency)}</td>
