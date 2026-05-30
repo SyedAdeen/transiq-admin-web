@@ -50,6 +50,8 @@ const emptyGoodsRow = {
 
 const emptyRouteRow = {
   destination: "",
+  arrivalTime: "",
+  departureTime: "",
 };
 
 type LegacyBiltyFormDefaults = Partial<BiltyFormValues> & {
@@ -111,6 +113,15 @@ function toInputDateTimeValue(value?: string | null) {
   const minutes = String(date.getMinutes()).padStart(2, "0");
 
   return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function getInputDateTimeSortValue(value?: string | null) {
+  const inputValue = toInputDateTimeValue(value);
+  return inputValue ? new Date(inputValue).getTime() : Number.POSITIVE_INFINITY;
+}
+
+function getRouteRowSortValue(row: { arrivalTime?: string | null; departureTime?: string | null }) {
+  return Math.min(getInputDateTimeSortValue(row.arrivalTime), getInputDateTimeSortValue(row.departureTime));
 }
 
 function toOptionalNumber(value: string) {
@@ -413,15 +424,22 @@ function getRouteRowsFromDefaultValues(defaultValues?: Partial<BiltyFormValues>)
     return defaultValues.routeRows;
   }
 
-  return [createEmptyRouteRow()];
+  return [];
 }
 
 function getRouteRowsFromBilty(bilty: Bilty) {
   if (bilty.routes?.length) {
-    return bilty.routes.map((route) => ({ destination: route.destination ?? "" }));
+    return bilty.routes
+      .filter((route) => route.destination && route.destination !== bilty.origin && route.destination !== bilty.destination)
+      .sort((first, second) => getRouteRowSortValue(first) - getRouteRowSortValue(second))
+      .map((route) => ({
+        destination: route.destination ?? "",
+        arrivalTime: toInputDateTimeValue(route.arrivalTime),
+        departureTime: toInputDateTimeValue(route.departureTime),
+      }));
   }
 
-  return [createEmptyRouteRow()];
+  return [];
 }
 
 export function getBiltyFormDefaults(defaultValues?: LegacyBiltyFormDefaults): DefaultValues<BiltyFormValues> {
@@ -596,15 +614,17 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
     balanceRemaining: Number(row.balanceRemaining || 0),
     currency: values.currency,
   }));
-  const routes = [
-    { destination: values.destination.trim() },
-    ...values.routeRows
-      .map((row) => row.destination.trim())
-      .filter(Boolean)
-      .filter((destination) => destination !== values.destination.trim())
-      .map((destination) => ({ destination })),
-  ];
+  const routes = [...values.routeRows]
+    .sort((first, second) => getRouteRowSortValue(first) - getRouteRowSortValue(second))
+    .map((row) => ({
+      destination: row.destination.trim(),
+      arrivalTime: row.arrivalTime.trim() ? new Date(row.arrivalTime).toISOString() : undefined,
+      departureTime: row.departureTime.trim() ? new Date(row.departureTime).toISOString() : undefined,
+    }))
+    .filter((row) => row.destination && row.destination !== values.origin.trim() && row.destination !== values.destination.trim());
   const firstSerialNumber = goods.find((row) => row.srNo)?.srNo.toString();
+  const departureDateTime = new Date(values.departureDateTime).toISOString();
+  const arrivalDateTime = new Date(values.arrivalDateTime).toISOString();
 
   const payload: CreateBiltyPayload = {
     date: new Date(values.date).toISOString(),
@@ -613,7 +633,7 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
     driverId: values.driverId,
     origin: values.origin.trim(),
     destination: values.destination.trim(),
-    route: values.route.trim() || undefined,
+    // route: values.route.trim() || undefined,
     routes,
     status: values.status.trim() || "CREATED",
     senderName: values.senderName.trim(),
@@ -632,8 +652,8 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
     goods,
     issueDateTime: new Date(values.issueDateTime).toISOString(),
     issuedBy: values.issuedBy.trim(),
-    departureDateTime: new Date(values.departureDateTime).toISOString(),
-    arrivalDateTime: new Date(values.arrivalDateTime).toISOString(),
+    departureDateTime,
+    arrivalDateTime,
   };
 
   const transportDetails = buildTransportDetails(values, transportType);
