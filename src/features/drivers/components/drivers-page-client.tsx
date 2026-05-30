@@ -115,11 +115,11 @@ export function DriversPageClient() {
           />
         }
         columns={[
+          { key: "employeeCode", header: "Emp code", render: (driver) => driver.employeeCode || "N/A" },
           { key: "name", header: "Name", render: (driver) => <strong>{driver.name}</strong> },
           { key: "cnic", header: "CNIC", render: (driver) => formatCnic(driver.cnic) },
           { key: "phone", header: "Phone number", render: (driver) => formatPakPhoneNumber(driver.phoneNumber) },
           { key: "license", header: "License number", render: (driver) => driver.licenseNumber },
-          { key: "employeeCode", header: "Emp code", render: (driver) => driver.employeeCode || "N/A" },
           {
             key: "approvedVehicleTypes",
             header: "Vehicle",
