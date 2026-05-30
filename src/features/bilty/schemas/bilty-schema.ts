@@ -14,6 +14,18 @@ function isValidDateTimeInput(value: string) {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && !Number.isNaN(new Date(value).getTime());
 }
 
+function getDateTime(value: string) {
+  return value && isValidDateTimeInput(value) ? new Date(value).getTime() : undefined;
+}
+
+function getStopStart(row: { arrivalTime: string; departureTime: string }) {
+  return getDateTime(row.arrivalTime) ?? getDateTime(row.departureTime);
+}
+
+function getStopEnd(row: { arrivalTime: string; departureTime: string }) {
+  return getDateTime(row.departureTime) ?? getDateTime(row.arrivalTime);
+}
+
 function requiredPositiveNumber(message: string) {
   return z
     .string()
@@ -59,7 +71,9 @@ const goodsRowSchema = z.object({
 });
 
 const routeRowSchema = z.object({
-  destination: z.string().trim(),
+  destination: z.string().trim().min(1, "Stop destination is required."),
+  arrivalTime: z.string().trim().refine((value) => !value || isValidDateTimeInput(value), "Arrival time must be valid."),
+  departureTime: z.string().trim().refine((value) => !value || isValidDateTimeInput(value), "Departure time must be valid."),
 });
 
 function optionalDateInput(message: string) {
@@ -173,6 +187,14 @@ export const biltySchema = z.object({
     });
   }
 
+  if (values.origin.trim() && values.destination.trim() && values.origin.trim() === values.destination.trim()) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["destination"],
+      message: "Destination cannot match origin.",
+    });
+  }
+
   if (values.compartmentDetails) {
     try {
       JSON.parse(values.compartmentDetails);
@@ -193,6 +215,11 @@ export const biltySchema = z.object({
     });
   }
 
+  const routeDestinationOptions = new Set([
+    ...values.routeRows.map((row) => row.destination.trim()).filter(Boolean),
+    values.destination.trim(),
+  ]);
+
   values.goodsRows.forEach((row, index) => {
     const totalFare = Number(row.totalFare || 0);
     const advanceReceived = Number(row.advanceReceived || 0);
@@ -204,14 +231,108 @@ export const biltySchema = z.object({
         message: "Received amount cannot be greater than total fare.",
       });
     }
+
+    if (row.totalQtyDestination && !routeDestinationOptions.has(row.totalQtyDestination.trim())) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["goodsRows", index, "totalQtyDestination"],
+        message: "Select a destination from the route.",
+      });
+    }
   });
 
+  const seenRouteDestinations = new Set<string>();
+  const routeStartTime = getDateTime(values.departureDateTime);
+  const routeEndTime = getDateTime(values.arrivalDateTime);
+  const sortedTimedRouteRows = values.routeRows
+    .map((row, index) => ({
+      index,
+      start: getStopStart(row),
+      end: getStopEnd(row),
+    }))
+    .filter((row): row is { index: number; start: number; end: number } => row.start !== undefined && row.end !== undefined)
+    .sort((first, second) => first.start - second.start);
+
   values.routeRows.forEach((row, index) => {
-    if (row.destination && row.destination === values.origin.trim()) {
+    const destination = row.destination.trim();
+    const stopStart = getStopStart(row);
+    const stopEnd = getStopEnd(row);
+
+    if (destination && destination === values.origin.trim()) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["routeRows", index, "destination"],
-        message: "Route destination cannot match origin.",
+        message: "Stop destination cannot match origin.",
+      });
+    }
+
+    if (destination && destination === values.destination.trim()) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "destination"],
+        message: "Stop destination cannot match final destination.",
+      });
+    }
+
+    if (destination && seenRouteDestinations.has(destination)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "destination"],
+        message: "Stop destination is already added.",
+      });
+    }
+
+    if (destination) {
+      seenRouteDestinations.add(destination);
+    }
+
+    if (
+      row.arrivalTime &&
+      row.departureTime &&
+      isValidDateTimeInput(row.arrivalTime) &&
+      isValidDateTimeInput(row.departureTime) &&
+      new Date(row.arrivalTime).getTime() > new Date(row.departureTime).getTime()
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "departureTime"],
+        message: "Departure time cannot be earlier than arrival time.",
+      });
+    }
+
+    if (routeStartTime !== undefined && stopStart !== undefined && stopStart < routeStartTime) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "arrivalTime"],
+        message: "Stop time cannot be before origin departure.",
+      });
+    }
+
+    if (routeEndTime !== undefined && stopEnd !== undefined && stopEnd > routeEndTime) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "departureTime"],
+        message: "Stop time cannot be after destination arrival.",
+      });
+    }
+
+    const sortedIndex = sortedTimedRouteRows.findIndex((timedRow) => timedRow.index === index);
+    const previousStop = sortedIndex > 0 ? sortedTimedRouteRows[sortedIndex - 1] : undefined;
+    const nextStop = sortedIndex >= 0 ? sortedTimedRouteRows[sortedIndex + 1] : undefined;
+
+    if (previousStop && stopStart !== undefined && previousStop.end > stopStart) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "arrivalTime"],
+        message: "Stop time overlaps the previous stop.",
+      });
+    }
+
+    if (nextStop && stopEnd !== undefined && stopEnd > nextStop.start) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["routeRows", index, "departureTime"],
+        message: "Stop time overlaps the next stop.",
       });
     }
   });

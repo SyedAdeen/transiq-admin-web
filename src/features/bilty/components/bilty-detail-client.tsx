@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useBiltyQuery, useUpdateBiltyStatusMutation } from "@/features/bilty/hooks";
 import type { Bilty, BiltyGoods } from "@/features/bilty/types";
+import { RoutePreview } from "@/features/bilty/components/route-preview";
 import {
   biltyStatusSchema,
   type BiltyStatusFormValues,
@@ -65,6 +66,9 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   }
 
   const transportDetailItems = getTransportDetailSection(bilty);
+  const routeStops = (bilty.routes ?? []).filter((route) => route.destination && route.destination !== bilty.origin && route.destination !== bilty.destination);
+  const departureTime = bilty.departureDateTime;
+  const arrivalTime = bilty.arrivalDateTime;
 
   return (
     <div className="space-y-6">
@@ -156,9 +160,14 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             items={[
               { label: "Origin", value: bilty.origin },
               { label: "Destination", value: bilty.destination },
-              { label: "Route", value: bilty.route ?? "N/A" },
-              { label: "Route Destinations", value: <RouteList value={bilty.routes} fallback={bilty.destination} /> },
             ]}
+          />
+          <RoutePreview
+            origin={bilty.origin}
+            destination={bilty.destination}
+            originDepartureTime={departureTime}
+            destinationArrivalTime={arrivalTime}
+            stops={routeStops}
           />
           <DetailSection
             title="Sender / Receiver"
@@ -187,8 +196,8 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             title="Timeline"
             items={[
               { label: "Issue Date & Time", value: formatDate(bilty.issueDateTime) },
-              { label: "Departure", value: formatDate(bilty.departureDateTime) },
-              { label: "Arrival", value: formatDate(bilty.arrivalDateTime) },
+              { label: "Departure", value: formatDate(departureTime) },
+              { label: "Arrival", value: formatDate(arrivalTime) },
             ]}
           />
         </div>
@@ -377,24 +386,6 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
         </table>
       </div>
     </div>
-  );
-}
-
-function RouteList({ value, fallback }: { value?: Bilty["routes"]; fallback?: string | null }) {
-  const routes = value?.length ? value.map((route) => route.destination).filter(Boolean) : fallback ? [fallback] : [];
-
-  if (!routes.length) {
-    return "N/A";
-  }
-
-  return (
-    <ul className="space-y-1 pl-5 text-sm font-medium text-slate-900">
-      {routes.map((route, index) => (
-        <li key={`${route}-${index}`} className="list-disc">
-          {route}
-        </li>
-      ))}
-    </ul>
   );
 }
 

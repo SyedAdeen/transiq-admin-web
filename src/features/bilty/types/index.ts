@@ -192,6 +192,8 @@ export type BiltyGoods = {
 export type BiltyRoute = {
   id?: string;
   destination: string;
+  arrivalTime?: string | null;
+  departureTime?: string | null;
 };
 
 export type CreateBiltyPayload = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
 import { DateInput } from "@/components/forms/date-input";
@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useAvailableBiltyDriversQuery, useAvailableBiltyVehiclesQuery, useTransportDetailsOptionsQuery } from "@/features/bilty/hooks";
+import { PakistanCitySelect } from "@/features/bilty/components/pakistan-city-select";
+import { RouteBuilder } from "@/features/bilty/components/route-builder";
 import { biltySchema, type BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
 import type { Driver } from "@/features/drivers/types";
 import type { Vehicle } from "@/features/vehicles/types";
@@ -21,7 +23,6 @@ import {
   biltyGoodsUnitOptions,
   biltyTermsConditions,
   createEmptyGoodsRow,
-  createEmptyRouteRow,
   getBiltyFormDefaults,
   keepDigitsOnly,
   keepNumericInput,
@@ -79,6 +80,12 @@ export function BiltyForm({
   const watchedDriverId = useWatch({ control: form.control, name: "driverId" });
   const watchedVehicleId = useWatch({ control: form.control, name: "vehicleId" });
   const watchedGoodsRows = useWatch({ control: form.control, name: "goodsRows" });
+  const watchedOrigin = useWatch({ control: form.control, name: "origin" }) ?? "";
+  const watchedDestination = useWatch({ control: form.control, name: "destination" }) ?? "";
+  const watchedRouteRowsValue = useWatch({ control: form.control, name: "routeRows" });
+  const watchedRouteRows = useMemo(() => watchedRouteRowsValue ?? [], [watchedRouteRowsValue]);
+  const watchedDepartureDateTime = useWatch({ control: form.control, name: "departureDateTime" }) ?? "";
+  const watchedArrivalDateTime = useWatch({ control: form.control, name: "arrivalDateTime" }) ?? "";
   const watchedContainerTypeId = useWatch({ control: form.control, name: "containerTypeId" });
   const watchedTrailerTypeId = useWatch({ control: form.control, name: "trailerTypeId" });
   const driverOptions = mergeCurrentOption(driversQuery.data, currentDriver, watchedDriverId);
@@ -103,6 +110,9 @@ export function BiltyForm({
     }),
     { totalFare: 0, advanceReceived: 0, balanceRemaining: 0 },
   );
+  const goodsDestinationOptions = Array.from(
+    new Set([...watchedRouteRows.map((row) => row.destination.trim()).filter(Boolean), watchedDestination.trim()].filter(Boolean)),
+  ).map((destination) => ({ label: destination, value: destination }));
 
   useEffect(() => {
     form.reset(getBiltyFormDefaults(defaultValues));
@@ -122,6 +132,18 @@ export function BiltyForm({
 
     previousTransportTypeRef.current = selectedTransportType;
   }, [form, selectedTransportType]);
+
+  useEffect(() => {
+    if ((watchedGoodsRows ?? []).some((row) => row.totalQtyDestination)) {
+      void form.trigger("goodsRows");
+    }
+  }, [form, watchedDestination, watchedGoodsRows, watchedRouteRows]);
+
+  useEffect(() => {
+    if (watchedRouteRows.length) {
+      void form.trigger("routeRows");
+    }
+  }, [form, watchedArrivalDateTime, watchedDepartureDateTime, watchedRouteRows]);
 
   useEffect(() => {
     (watchedGoodsRows ?? []).forEach((row, index) => {
@@ -537,45 +559,50 @@ export function BiltyForm({
         </div>
         <div className={formGridClassName}>
           <FormField label="Origin" htmlFor="origin" error={form.formState.errors.origin?.message} required>
-            <Input id="origin" {...form.register("origin")} />
+            <PakistanCitySelect
+              id="origin"
+              value={watchedOrigin}
+              onChange={(value) => form.setValue("origin", value, { shouldDirty: true, shouldValidate: true })}
+              placeholder="Select origin"
+            />
           </FormField>
           <FormField label="Destination" htmlFor="destination" error={form.formState.errors.destination?.message} required>
-            <Input id="destination" {...form.register("destination")} />
+            <PakistanCitySelect
+              id="destination"
+              value={watchedDestination}
+              onChange={(value) => form.setValue("destination", value, { shouldDirty: true, shouldValidate: true })}
+              placeholder="Select destination"
+            />
+          </FormField>
+          <FormField
+            label="Origin Departure Date & Time"
+            htmlFor="departureDateTime"
+            error={form.formState.errors.departureDateTime?.message}
+            required
+          >
+            <DateInput id="departureDateTime" type="datetime-local" {...form.register("departureDateTime")} />
+          </FormField>
+          <FormField
+            label="Destination Arrival Date & Time"
+            htmlFor="arrivalDateTime"
+            error={form.formState.errors.arrivalDateTime?.message}
+            required
+          >
+            <DateInput id="arrivalDateTime" type="datetime-local" {...form.register("arrivalDateTime")} />
           </FormField>
         </div>
-        <FormField label="Route" htmlFor="route" error={form.formState.errors.route?.message}>
+        {/* <FormField label="Route" htmlFor="route" error={form.formState.errors.route?.message}>
           <Input id="route" placeholder="Lahore to Karachi via M-5" {...form.register("route")} />
-        </FormField>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-slate-800">Additional route destinations</h3>
-            <Button type="button" variant="secondary" className="h-9 px-3 py-0" onClick={() => routeRows.append(createEmptyRouteRow())}>
-              Add route
-            </Button>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {routeRows.fields.map((row, index) => (
-              <div key={row.id} className="flex gap-2">
-                <FormField
-                  label={`Route destination ${index + 1}`}
-                  htmlFor={`routeRows.${index}.destination`}
-                  error={form.formState.errors.routeRows?.[index]?.destination?.message}
-                >
-                  <Input id={`routeRows.${index}.destination`} {...form.register(`routeRows.${index}.destination`)} />
-                </FormField>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="mt-7 h-10 px-3 py-0"
-                  onClick={() => routeRows.fields.length > 1 && routeRows.remove(index)}
-                  disabled={routeRows.fields.length === 1}
-                >
-                  Remove
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
+        </FormField> */}
+        <RouteBuilder
+          origin={watchedOrigin}
+          destination={watchedDestination}
+          originDepartureTime={watchedDepartureDateTime}
+          destinationArrivalTime={watchedArrivalDateTime}
+          routeRows={watchedRouteRows}
+          fieldArray={routeRows}
+          errors={form.formState.errors.routeRows}
+        />
       </div>
 
       <div className="space-y-4">
@@ -767,16 +794,30 @@ export function BiltyForm({
                     <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.factor?.message} />
                   </td>
                   <td className="border-b border-[var(--color-border)] p-2 align-top">
-                    <Input
+                    <Select
                       className="h-10"
                       {...form.register(`goodsRows.${index}.totalQtyDestination`)}
+                      disabled={!goodsDestinationOptions.length}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" && (event.shiftKey || event.metaKey)) {
                           event.preventDefault();
                           addGoodsRow();
                         }
                       }}
-                    />
+                    >
+                      <option value="">{goodsDestinationOptions.length ? "Select" : "Select route first"}</option>
+                      {watchedGoodsRows?.[index]?.totalQtyDestination &&
+                      !goodsDestinationOptions.some((option) => option.value === watchedGoodsRows[index]?.totalQtyDestination) ? (
+                        <option value={watchedGoodsRows[index]?.totalQtyDestination}>
+                          Invalid: {watchedGoodsRows[index]?.totalQtyDestination}
+                        </option>
+                      ) : null}
+                      {goodsDestinationOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
                     <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalQtyDestination?.message} />
                   </td>
                   <td className="border-b border-[var(--color-border)] p-2 align-top">
@@ -864,7 +905,7 @@ export function BiltyForm({
 
       <div className="space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-slate-950">Timeline</h2>
+          <h2 className="text-base font-semibold text-slate-950">Issue Details</h2>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <FormField
@@ -874,22 +915,6 @@ export function BiltyForm({
             required
           >
             <DateInput id="issueDateTime" type="datetime-local" {...form.register("issueDateTime")} />
-          </FormField>
-          <FormField
-            label="Departure Date & Time"
-            htmlFor="departureDateTime"
-            error={form.formState.errors.departureDateTime?.message}
-            required
-          >
-            <DateInput id="departureDateTime" type="datetime-local" {...form.register("departureDateTime")} />
-          </FormField>
-          <FormField
-            label="Arrival Date & Time"
-            htmlFor="arrivalDateTime"
-            error={form.formState.errors.arrivalDateTime?.message}
-            required
-          >
-            <DateInput id="arrivalDateTime" type="datetime-local" {...form.register("arrivalDateTime")} />
           </FormField>
         </div>
       </div>
