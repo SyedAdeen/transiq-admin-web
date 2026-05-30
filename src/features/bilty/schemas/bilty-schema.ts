@@ -3,8 +3,8 @@ import { z } from "zod";
 import { stripPakPhoneNumber } from "@/lib/utils/format";
 
 const currencyValues = ["PKR", "USD", "EUR"] as const;
-const factorValues = ["KG", "TON", "GRAM", "MG", "LB", "OZ", "MAUND"] as const;
-const goodsUnitValues = ["box", "roll", "bales", "bottles"] as const;
+const factorValues = ["KG", "TON", "GRAM", "LITRE", "LB", "OZ", "MAUND"] as const;
+const goodsUnitValues = ["box", "roll", "bales", "bottles", "pieces"] as const;
 
 function isValidDateInput(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime());
@@ -46,8 +46,12 @@ const goodsRowSchema = z.object({
     .string()
     .trim()
     .refine((value) => factorValues.includes(value as (typeof factorValues)[number]), "Factor is required."),
-  unit: z.enum(goodsUnitValues, { message: "Unit is required." }),
+  unit: z
+    .string()
+    .trim()
+    .refine((value) => goodsUnitValues.includes(value as (typeof goodsUnitValues)[number]), "Unit is required."),
   totalUnit: requiredPositiveNumber("Total unit is required."),
+  weight: optionalNonNegativeNumber(),
   totalQtyDestination: z.string().trim().min(1, "Total qty destination is required."),
   totalFare: requiredPositiveNumber("Total fare is required."),
   advanceReceived: optionalNonNegativeNumber(),
