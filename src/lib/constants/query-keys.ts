@@ -23,4 +23,7 @@ export const queryKeys = {
   transportDetails: {
     options: ["transport-details", "options"] as const,
   },
+  termsAndConditions: {
+    all: ["terms-and-conditions"] as const,
+  },
 } as const;
