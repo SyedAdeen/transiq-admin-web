@@ -2,14 +2,14 @@
 
 import { create } from "zustand";
 
-import type { AuthUser } from "@/features/auth/types";
+import type { User } from "@/features/auth/types";
 
 type AuthState = {
   token: string | null;
-  user: AuthUser | null;
+  user: User | null;
   hydrated: boolean;
   setHydrated: (value: boolean) => void;
-  setSession: (payload: { token?: string | null; user?: AuthUser | null }) => void;
+  setSession: (payload: { token?: string | null; user?: User | null }) => void;
   clearSession: () => void;
 };
 

@@ -15,6 +15,7 @@ import { loginSchema, type LoginFormValues } from "@/features/auth/schemas/auth-
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useToastError } from "@/hooks/use-toast-error";
+import { getErrorMessage } from "@/lib/utils/errors";
 
 export function LoginForm() {
   const router = useRouter();
@@ -37,6 +38,17 @@ export function LoginForm() {
       pushToast({ title: "Welcome", description: "Your session is ready.", tone: "success" });
       router.replace(searchParams.get("next") ?? APP_ROUTES.dashboard);
     } catch (error) {
+      const message = getErrorMessage(error);
+
+      if (message === "Your account is pending approval.") {
+        pushToast({
+          title: "Account pending approval",
+          description: "Your account has been created and is waiting for approval before you can sign in.",
+          tone: "info",
+        });
+        return;
+      }
+
       showError(error, "Unable to sign in");
     }
   }
@@ -44,10 +56,10 @@ export function LoginForm() {
   return (
     <AuthShell
       title="Sign in"
-      description="Access drivers, fleet records, and bilty operations from a single admin console."
+      description="Access drivers, fleet records, and bilty operations from a single user console."
       footer={
         <p>
-          New admin account?{" "}
+          New user account?{" "}
           <Link href={APP_ROUTES.register} className="font-semibold text-[var(--color-primary)]">
             Create one
           </Link>

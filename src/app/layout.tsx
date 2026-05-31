@@ -16,7 +16,7 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Transiq Admin",
+  title: "Transiq",
   description: "Operations dashboard for logistics, fleet, and e-bilty management.",
   icons: {
     icon: "/transiq-logo.png",
