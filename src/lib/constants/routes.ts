@@ -10,4 +10,5 @@ export const APP_ROUTES = {
   newVehicle: "/vehicles/new",
   bilty: "/bilty",
   newBilty: "/bilty/new",
+  termsAndConditions: "/terms-and-conditions",
 } as const;

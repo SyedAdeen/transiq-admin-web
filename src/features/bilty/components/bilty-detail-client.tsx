@@ -16,6 +16,8 @@ import { useToast } from "@/components/feedback/toast-provider";
 import { useBiltyQuery, useUpdateBiltyStatusMutation } from "@/features/bilty/hooks";
 import type { Bilty, BiltyGoods } from "@/features/bilty/types";
 import { RoutePreview } from "@/features/bilty/components/route-preview";
+import { useTermsAndConditionsQuery } from "@/features/terms-and-conditions/hooks";
+import { normalizeTermsClauses } from "@/features/terms-and-conditions/utils/terms-and-conditions";
 import {
   biltyStatusSchema,
   type BiltyStatusFormValues,
@@ -32,6 +34,7 @@ const statusOptions = ["CREATED", "IN_TRANSIT", "DELIVERED", "CANCELLED"];
 
 export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const biltyQuery = useBiltyQuery(biltyId);
+  const termsQuery = useTermsAndConditionsQuery();
   const statusMutation = useUpdateBiltyStatusMutation(biltyId);
   const { pushToast } = useToast();
   const showError = useToastError();
@@ -199,6 +202,10 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
               { label: "Departure", value: formatDate(departureTime) },
               { label: "Arrival", value: formatDate(arrivalTime) },
             ]}
+          />
+          <TermsDisplay
+            loading={termsQuery.isLoading}
+            terms={(termsQuery.data ?? []).filter((terms) => terms.isActive)}
           />
         </div>
       </Card>
@@ -384,6 +391,48 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
             </tr>
           </tfoot>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function TermsDisplay({
+  loading,
+  terms,
+}: {
+  loading: boolean;
+  terms: Array<{ id: string; title: string; clauses: string[] | string | null }>;
+}) {
+  if (loading) {
+    return <DetailSection title="Terms & Conditions" items={[{ label: "Terms", value: "Loading..." }]} />;
+  }
+
+  if (!terms.length) {
+    return <DetailSection title="Terms & Conditions" items={[{ label: "Terms", value: "No active terms configured." }]} />;
+  }
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-base font-semibold text-slate-950">Terms & Conditions</h2>
+      <div className="grid gap-4">
+        {terms.map((item) => {
+          const clauses = normalizeTermsClauses(item.clauses);
+
+          return (
+            <div key={item.id} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
+              <p className="text-sm font-semibold text-slate-950">{item.title}</p>
+              {clauses.length ? (
+                <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
+                  {clauses.map((clause) => (
+                    <li key={clause}>{clause}</li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-2 text-sm text-slate-600">No clauses added.</p>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

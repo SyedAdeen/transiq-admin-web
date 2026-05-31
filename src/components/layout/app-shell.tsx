@@ -27,6 +27,7 @@ const navigation = [
   { label: "Drivers", href: APP_ROUTES.drivers },
   { label: "Vehicles", href: APP_ROUTES.vehicles },
   { label: "Bilty", href: APP_ROUTES.bilty },
+  { label: "Terms & Conditions", href: APP_ROUTES.termsAndConditions },
 ];
 
 export function AppShell({

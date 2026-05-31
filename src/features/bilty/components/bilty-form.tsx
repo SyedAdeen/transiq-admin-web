@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
@@ -15,13 +16,18 @@ import { useAvailableBiltyDriversQuery, useAvailableBiltyVehiclesQuery, useTrans
 import { PakistanCitySelect } from "@/features/bilty/components/pakistan-city-select";
 import { RouteBuilder } from "@/features/bilty/components/route-builder";
 import { biltySchema, type BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
+import { useAuthStore } from "@/features/auth/store/auth-store";
 import type { Driver } from "@/features/drivers/types";
+import { useTermsAndConditionsQuery } from "@/features/terms-and-conditions/hooks";
+import {
+  canManageTermsAndConditions,
+  normalizeTermsClauses,
+} from "@/features/terms-and-conditions/utils/terms-and-conditions";
 import type { Vehicle } from "@/features/vehicles/types";
 import {
   biltyCurrencyOptions,
   biltyFactorOptions,
   biltyGoodsUnitOptions,
-  biltyTermsConditions,
   createEmptyGoodsRow,
   getBiltyFormDefaults,
   keepDigitsOnly,
@@ -30,6 +36,7 @@ import {
   transportDetailFieldNames,
   type NormalizedTransportType,
 } from "@/features/bilty/utils/bilty-form";
+import { APP_ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { formatPakPhoneNumber } from "@/lib/utils/format";
 
@@ -71,6 +78,8 @@ export function BiltyForm({
   const driversQuery = useAvailableBiltyDriversQuery();
   const vehiclesQuery = useAvailableBiltyVehiclesQuery();
   const transportOptionsQuery = useTransportDetailsOptionsQuery();
+  const termsQuery = useTermsAndConditionsQuery();
+  const userRole = useAuthStore((state) => state.user?.role);
   const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
   const [draggedGoodsRowIndex, setDraggedGoodsRowIndex] = useState<number | null>(null);
   const form = useForm<BiltyFormValues>({
@@ -94,6 +103,12 @@ export function BiltyForm({
   const selectedVehicle = vehicleOptions.find((vehicle) => vehicle.id === watchedVehicleId);
   const selectedTransportType = normalizeTransportType(selectedVehicle?.type);
   const transportOptions = transportOptionsQuery.data;
+  const canManageTerms = canManageTermsAndConditions(userRole);
+  const activeTerms = useMemo(() => (termsQuery.data ?? []).filter((terms) => terms.isActive), [termsQuery.data]);
+  const activeTermClauses = useMemo(
+    () => activeTerms.flatMap((terms) => normalizeTermsClauses(terms.clauses)),
+    [activeTerms],
+  );
   const goodsRows = useFieldArray({
     control: form.control,
     name: "goodsRows",
@@ -922,20 +937,57 @@ export function BiltyForm({
       <div className="space-y-4">
         <FormField label="Terms & conditions" htmlFor="termsConditions" error={form.formState.errors.termsConditions?.message} required>
           <div className="space-y-3">
-            <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
-              {biltyTermsConditions.map((term) => (
-                <li key={term}>{term}</li>
-              ))}
-            </ul>
-            <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
-              <input id="termsConditions" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("termsConditions")} />
-              <span>Accepted</span>
-            </label>
+            {termsQuery.isLoading ? (
+              <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3 text-sm text-slate-600">
+                Loading terms and conditions...
+              </p>
+            ) : activeTermClauses.length ? (
+              <>
+                <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3">
+                  {activeTerms.map((terms) => {
+                    const clauses = normalizeTermsClauses(terms.clauses);
+
+                    if (!clauses.length) {
+                      return null;
+                    }
+
+                    return (
+                      <div key={terms.id} className="space-y-2">
+                        <p className="text-sm font-semibold text-slate-900">{terms.title}</p>
+                        <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
+                          {clauses.map((term) => (
+                            <li key={term}>{term}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+                <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
+                  <input id="termsConditions" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("termsConditions")} />
+                  <span>Accepted</span>
+                </label>
+              </>
+            ) : (
+              <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-4">
+                <p className="text-sm font-semibold text-slate-900">No active terms and conditions found.</p>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
+                  {canManageTerms
+                    ? "Add active terms and conditions before creating a bilty."
+                    : "Please ask an admin to add active terms and conditions before creating a bilty."}
+                </p>
+                <Link href={APP_ROUTES.termsAndConditions} className="mt-3 inline-flex text-sm font-semibold text-[var(--color-primary)]">
+                  {canManageTerms ? "Add terms and conditions" : "View terms and conditions"}
+                </Link>
+              </div>
+            )}
           </div>
         </FormField>
         </div>
 
-      <SubmitButton loading={loading}>{submitLabel}</SubmitButton>
+      <SubmitButton loading={loading} disabled={!termsQuery.isLoading && !activeTermClauses.length}>
+        {submitLabel}
+      </SubmitButton>
     </form>
   );
 }
