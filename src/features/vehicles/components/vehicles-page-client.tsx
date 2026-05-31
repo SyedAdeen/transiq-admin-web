@@ -19,6 +19,7 @@ import { getErrorMessage } from "@/lib/utils/errors";
 import { AssignDriverDialog } from "@/features/vehicles/components/assign-driver-dialog";
 import { useDeleteVehicleMutation, useVehiclesQuery } from "@/features/vehicles/hooks";
 import type { Vehicle, VehicleBiltySummary } from "@/features/vehicles/types";
+import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
 
 const activeBiltyStatuses = new Set(["CREATED", "IN_TRANSIT"]);
 
@@ -61,7 +62,7 @@ export function VehiclesPageClient() {
     return (vehiclesQuery.data ?? []).filter((vehicle) =>
       [
         vehicle.vehicleNumber,
-        vehicle.type,
+        getVehicleTypeName(vehicle),
         vehicle.make ?? "",
         vehicle.makerName ?? "",
         vehicle.horsePowerCc ?? "",
@@ -129,7 +130,20 @@ export function VehiclesPageClient() {
         }
         columns={[
           { key: "number", header: "Veh. number", render: (vehicle) => <strong>{vehicle.vehicleNumber}</strong> },
-          { key: "type", header: "Type", render: (vehicle) => vehicle.type },
+          {
+            key: "type",
+            header: "Type",
+            render: (vehicle) => (
+              <div className="space-y-1">
+                <span>{getVehicleTypeName(vehicle)}</span>
+                {vehicle.vehicleType ? (
+                  <span className="block text-xs font-semibold text-slate-500">
+                    {vehicle.vehicleType.isDefault ? "Default" : "Custom"}
+                  </span>
+                ) : null}
+              </div>
+            ),
+          },
           { key: "make", header: "Maker", render: (vehicle) => vehicle.make ?? "N/A" },
           {
             key: "makerName",

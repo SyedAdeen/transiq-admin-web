@@ -42,6 +42,7 @@ export function RoutePreview({
   stops,
   originDepartureTime,
   destinationArrivalTime,
+  activeStopIndex,
   onStopClick,
   onStopMove,
 }: {
@@ -50,6 +51,7 @@ export function RoutePreview({
   stops: RoutePreviewStop[];
   originDepartureTime?: string | null;
   destinationArrivalTime?: string | null;
+  activeStopIndex?: number | null;
   onStopClick?: (index: number) => void;
   onStopMove?: (fromIndex: number, toIndex: number) => void;
 }) {
@@ -93,12 +95,14 @@ export function RoutePreview({
         {routeNodes.map((node, index) => {
             const color = nodeColors[index % nodeColors.length];
             const isInteractiveStop = node.kind === "stop" && node.stopIndex !== null && Boolean(onStopClick);
+            const isActiveStop = node.kind === "stop" && node.stopIndex === activeStopIndex;
             const visibleTimes = node.times.filter((time) => time.value);
             const circle = (
               <span
                 className={cn(
                   "relative z-10 flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white shadow-lg ring-4 ring-white",
                   color,
+                  isActiveStop && "scale-110 ring-amber-300 shadow-amber-200",
                   draggedStopIndex === node.stopIndex && "opacity-60",
                 )}
               >

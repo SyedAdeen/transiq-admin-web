@@ -12,11 +12,12 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { useAvailableBiltyDriversQuery, useAvailableBiltyVehiclesQuery, useTransportDetailsOptionsQuery } from "@/features/bilty/hooks";
+import { useTransportDetailsOptionsQuery } from "@/features/bilty/hooks";
 import { PakistanCitySelect } from "@/features/bilty/components/pakistan-city-select";
 import { RouteBuilder } from "@/features/bilty/components/route-builder";
 import { biltySchema, type BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
 import { useAuthStore } from "@/features/auth/store/auth-store";
+import { useDriversQuery } from "@/features/drivers/hooks";
 import type { Driver } from "@/features/drivers/types";
 import { useTermsAndConditionsQuery } from "@/features/terms-and-conditions/hooks";
 import {
@@ -24,6 +25,9 @@ import {
   normalizeTermsClauses,
 } from "@/features/terms-and-conditions/utils/terms-and-conditions";
 import type { Vehicle } from "@/features/vehicles/types";
+import { useVehicleTypesQuery, useVehiclesQuery } from "@/features/vehicles/hooks";
+import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import {
   biltyCurrencyOptions,
   biltyFactorOptions,
@@ -38,9 +42,9 @@ import {
 } from "@/features/bilty/utils/bilty-form";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
-import { formatPakPhoneNumber } from "@/lib/utils/format";
+import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 
-const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
+const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-4";
 
 function mergeCurrentOption<T extends { id: string }>(options: T[] | undefined, currentOption: T | null | undefined, currentId?: string) {
   const availableOptions = options ?? [];
@@ -75,17 +79,20 @@ export function BiltyForm({
   loading?: boolean;
   submitLabel?: string;
 }) {
-  const driversQuery = useAvailableBiltyDriversQuery();
-  const vehiclesQuery = useAvailableBiltyVehiclesQuery();
+  const driversQuery = useDriversQuery();
+  const vehiclesQuery = useVehiclesQuery();
+  const vehicleTypesQuery = useVehicleTypesQuery();
   const transportOptionsQuery = useTransportDetailsOptionsQuery();
   const termsQuery = useTermsAndConditionsQuery();
   const userRole = useAuthStore((state) => state.user?.role);
   const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
   const [draggedGoodsRowIndex, setDraggedGoodsRowIndex] = useState<number | null>(null);
+  const [selectedVehicleTypeId, setSelectedVehicleTypeId] = useState("");
   const form = useForm<BiltyFormValues>({
     resolver: zodResolver(biltySchema),
     defaultValues: getBiltyFormDefaults(defaultValues),
   });
+  useClearFieldErrorsOnChange(form);
   const watchedDriverId = useWatch({ control: form.control, name: "driverId" });
   const watchedVehicleId = useWatch({ control: form.control, name: "vehicleId" });
   const watchedGoodsRows = useWatch({ control: form.control, name: "goodsRows" });
@@ -97,11 +104,45 @@ export function BiltyForm({
   const watchedArrivalDateTime = useWatch({ control: form.control, name: "arrivalDateTime" }) ?? "";
   const watchedContainerTypeId = useWatch({ control: form.control, name: "containerTypeId" });
   const watchedTrailerTypeId = useWatch({ control: form.control, name: "trailerTypeId" });
-  const driverOptions = mergeCurrentOption(driversQuery.data, currentDriver, watchedDriverId);
-  const vehicleOptions = mergeCurrentOption(vehiclesQuery.data, currentVehicle, watchedVehicleId);
+  const driverOptions = useMemo(
+    () => mergeCurrentOption(driversQuery.data, currentDriver, watchedDriverId),
+    [currentDriver, driversQuery.data, watchedDriverId],
+  );
+  const allVehicleOptions = useMemo(
+    () => mergeCurrentOption(vehiclesQuery.data, currentVehicle, watchedVehicleId),
+    [currentVehicle, vehiclesQuery.data, watchedVehicleId],
+  );
+  const availableVehicleTypes = useMemo(() => {
+    const vehicleTypeIdsWithVehicles = new Set(allVehicleOptions.map((vehicle) => vehicle.vehicleTypeId).filter(Boolean));
+    const legacyVehicleTypeNamesWithVehicles = new Set(
+      allVehicleOptions
+        .filter((vehicle) => !vehicle.vehicleTypeId && vehicle.type)
+        .map((vehicle) => vehicle.type),
+    );
+
+    return (vehicleTypesQuery.data ?? []).filter(
+      (vehicleType) => vehicleTypeIdsWithVehicles.has(vehicleType.id) || legacyVehicleTypeNamesWithVehicles.has(vehicleType.name),
+    );
+  }, [allVehicleOptions, vehicleTypesQuery.data]);
+  const selectedVehicleType = availableVehicleTypes.find((vehicleType) => vehicleType.id === selectedVehicleTypeId);
+  const vehicleOptions = useMemo(
+    () =>
+      allVehicleOptions.filter((vehicle) => {
+        if (!selectedVehicleTypeId) {
+          return false;
+        }
+
+        if (vehicle.vehicleTypeId === selectedVehicleTypeId) {
+          return true;
+        }
+
+        return !vehicle.vehicleTypeId && selectedVehicleType && vehicle.type === selectedVehicleType.name;
+      }),
+    [allVehicleOptions, selectedVehicleType, selectedVehicleTypeId],
+  );
   const selectedDriver = driverOptions.find((driver) => driver.id === watchedDriverId);
-  const selectedVehicle = vehicleOptions.find((vehicle) => vehicle.id === watchedVehicleId);
-  const selectedTransportType = normalizeTransportType(selectedVehicle?.type);
+  const selectedVehicle = allVehicleOptions.find((vehicle) => vehicle.id === watchedVehicleId);
+  const selectedTransportType = normalizeTransportType(getVehicleTypeName(selectedVehicle ?? { type: "" }));
   const transportOptions = transportOptionsQuery.data;
   const canManageTerms = canManageTermsAndConditions(userRole);
   const activeTerms = useMemo(() => (termsQuery.data ?? []).filter((terms) => terms.isActive), [termsQuery.data]);
@@ -132,6 +173,37 @@ export function BiltyForm({
   useEffect(() => {
     form.reset(getBiltyFormDefaults(defaultValues));
   }, [defaultValues, form]);
+
+  useEffect(() => {
+    if (!watchedVehicleId) {
+      return;
+    }
+
+    const vehicle = allVehicleOptions.find((option) => option.id === watchedVehicleId);
+
+    if (vehicle?.vehicleTypeId && selectedVehicleTypeId !== vehicle.vehicleTypeId) {
+      setSelectedVehicleTypeId(vehicle.vehicleTypeId);
+      return;
+    }
+
+    if (!vehicle?.vehicleTypeId && vehicle?.type) {
+      const matchingVehicleType = availableVehicleTypes.find((vehicleType) => vehicleType.name === vehicle.type);
+
+      if (matchingVehicleType && selectedVehicleTypeId !== matchingVehicleType.id) {
+        setSelectedVehicleTypeId(matchingVehicleType.id);
+      }
+    }
+  }, [allVehicleOptions, availableVehicleTypes, selectedVehicleTypeId, watchedVehicleId]);
+
+  useEffect(() => {
+    if (!watchedVehicleId || !selectedVehicleTypeId) {
+      return;
+    }
+
+    if (!vehicleOptions.some((vehicle) => vehicle.id === watchedVehicleId)) {
+      form.setValue("vehicleId", "", { shouldDirty: true, shouldValidate: true });
+    }
+  }, [form, selectedVehicleTypeId, vehicleOptions, watchedVehicleId]);
 
   useEffect(() => {
     const previousTransportType = previousTransportTypeRef.current;
@@ -292,15 +364,44 @@ export function BiltyForm({
           <h2 className="text-base font-semibold text-slate-950">Transport Info</h2>
         </div>
         <div className={formGridClassName}>
+          <FormField label="Vehicle Type" htmlFor="transportVehicleTypeId" required>
+            <Select
+              id="transportVehicleTypeId"
+              value={selectedVehicleTypeId}
+              disabled={vehicleTypesQuery.isLoading}
+              onChange={(event) => {
+                setSelectedVehicleTypeId(event.target.value);
+                form.setValue("vehicleId", "", { shouldDirty: true, shouldValidate: true });
+              }}
+            >
+              <option value="">Select vehicle type</option>
+              {availableVehicleTypes.map((vehicleType) => (
+                <option key={vehicleType.id} value={vehicleType.id}>
+                  {vehicleType.name}
+                </option>
+              ))}
+            </Select>
+            {vehicleTypesQuery.isError ? <p className="mt-1 text-xs text-amber-700">Unable to load vehicle types.</p> : null}
+            {!vehicleTypesQuery.isLoading && !vehiclesQuery.isLoading && !availableVehicleTypes.length ? (
+              <p className="mt-1 text-xs text-slate-500">No vehicle types have vehicles yet.</p>
+            ) : null}
+          </FormField>
           <FormField label="Vehicle" htmlFor="vehicleId" error={form.formState.errors.vehicleId?.message} required>
-            <Select id="vehicleId" {...form.register("vehicleId")} disabled={vehiclesQuery.isLoading}>
-              <option value="">Select vehicle</option>
+            <Select id="vehicleId" {...form.register("vehicleId")} disabled={vehiclesQuery.isLoading || !selectedVehicleTypeId}>
+              <option value="">{selectedVehicleTypeId ? "Select vehicle" : "Select vehicle type first"}</option>
               {vehicleOptions.map((vehicle) => (
                 <option key={vehicle.id} value={vehicle.id}>
                   {getVehicleOptionLabel(vehicle)}
                 </option>
               ))}
             </Select>
+            {vehiclesQuery.isError ? <p className="mt-1 text-xs text-amber-700">Unable to load vehicles.</p> : null}
+          </FormField>
+          <FormField label="Vehicle Make" htmlFor="vehicleMakeMirror">
+            <Input id="vehicleMakeMirror" value={selectedVehicle?.make ?? ""} disabled readOnly />
+          </FormField>
+          <FormField label="Vehicle Chassis Number" htmlFor="vehicleChassisNumberMirror">
+            <Input id="vehicleChassisNumberMirror" value={selectedVehicle?.chassisNumber ?? ""} disabled readOnly />
           </FormField>
           <FormField label="Driver" htmlFor="driverId" error={form.formState.errors.driverId?.message} required>
             <Select id="driverId" {...form.register("driverId")} disabled={driversQuery.isLoading}>
@@ -311,21 +412,16 @@ export function BiltyForm({
                 </option>
               ))}
             </Select>
+            {driversQuery.isError ? <p className="mt-1 text-xs text-amber-700">Unable to load drivers.</p> : null}
           </FormField>
-          <FormField label="Vehicle Number" htmlFor="vehicleNumberMirror">
-            <Input id="vehicleNumberMirror" value={selectedVehicle?.vehicleNumber ?? ""} disabled readOnly />
-          </FormField>
-          <FormField label="Vehicle Type" htmlFor="vehicleTypeMirror">
-            <Input id="vehicleTypeMirror" value={selectedVehicle?.type ?? ""} disabled readOnly />
-          </FormField>
-          <FormField label="Driver Name" htmlFor="driverNameMirror">
-            <Input id="driverNameMirror" value={selectedDriver?.name ?? ""} disabled readOnly />
-          </FormField>
-          <FormField label="Driver Mobile" htmlFor="driverPhoneMirror">
-            <Input id="driverPhoneMirror" value={formatPakPhoneNumber(selectedDriver?.phoneNumber)} disabled readOnly />
+          <FormField label="Driver CNIC" htmlFor="driverCnicMirror">
+            <Input id="driverCnicMirror" value={formatCnic(selectedDriver?.cnic)} disabled readOnly />
           </FormField>
           <FormField label="Driver License" htmlFor="driverLicenseMirror">
             <Input id="driverLicenseMirror" value={selectedDriver?.licenseNumber ?? ""} disabled readOnly />
+          </FormField>
+          <FormField label="Driver Mobile" htmlFor="driverPhoneMirror">
+            <Input id="driverPhoneMirror" value={formatPakPhoneNumber(selectedDriver?.phoneNumber)} disabled readOnly />
           </FormField>
         </div>
       </div>

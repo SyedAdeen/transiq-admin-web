@@ -29,6 +29,7 @@ import {
   termsClausesToText,
 } from "@/features/terms-and-conditions/utils/terms-and-conditions";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { useToastError } from "@/hooks/use-toast-error";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate } from "@/lib/utils/format";
@@ -252,6 +253,7 @@ function TermsEditorDialog({
       isActive: terms?.isActive ?? true,
     },
   });
+  useClearFieldErrorsOnChange(form);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">

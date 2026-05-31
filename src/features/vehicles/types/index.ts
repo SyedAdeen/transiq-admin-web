@@ -9,10 +9,22 @@ export type VehicleBiltySummary = {
   updatedAt?: string | null;
 };
 
+export type VehicleType = {
+  id: string;
+  tenantId: string | null;
+  name: string;
+  isDefault: boolean;
+  isActive: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+
 export type Vehicle = {
   id: string;
   vehicleNumber: string;
-  type: string;
+  type?: string | null;
+  vehicleTypeId?: string | null;
+  vehicleType?: VehicleType | null;
   driverId?: string | null;
   driver?: Driver | null;
   registrationCardFrontUrl?: string | null;
@@ -45,7 +57,8 @@ export type Vehicle = {
 
 export type VehiclePayload = {
   vehicleNumber: string;
-  type: string;
+  type?: string | null;
+  vehicleTypeId: string;
   registrationCardFront?: File;
   registrationCardBack?: File;
   companyName?: string | null;
@@ -72,4 +85,13 @@ export type VehiclePayload = {
 
 export type AssignDriverPayload = {
   driverId: string;
+};
+
+export type VehicleTypeCreatePayload = {
+  name: string;
+};
+
+export type VehicleTypeUpdatePayload = {
+  name: string;
+  isActive: boolean;
 };

@@ -16,6 +16,7 @@ import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useToastError } from "@/hooks/use-toast-error";
 import { getErrorMessage } from "@/lib/utils/errors";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 
 export function LoginForm() {
   const router = useRouter();
@@ -31,6 +32,7 @@ export function LoginForm() {
       remember: true,
     },
   });
+  useClearFieldErrorsOnChange(form);
 
   async function onSubmit(values: LoginFormValues) {
     try {

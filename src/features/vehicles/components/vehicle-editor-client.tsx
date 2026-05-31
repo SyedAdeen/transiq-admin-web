@@ -34,7 +34,8 @@ function mapVehicleToFormValues(vehicle?: Vehicle): Partial<VehicleFormValues> |
 
   return {
     vehicleNumber: vehicle.vehicleNumber,
-    type: vehicle.type,
+    vehicleTypeId: vehicle.vehicleTypeId ?? "",
+    type: vehicle.vehicleType?.name ?? vehicle.type ?? "",
     ready: vehicle.ready ?? "no",
     remarks: vehicle.remarks ?? "",
     registrationCardFront: vehicle.registrationCardFrontUrl ?? "",
@@ -64,7 +65,8 @@ function mapVehicleToFormValues(vehicle?: Vehicle): Partial<VehicleFormValues> |
 function mapVehicleFormValuesToPayload(values: VehicleFormValues): VehiclePayload {
   return {
     vehicleNumber: values.vehicleNumber.trim(),
-    type: values.type,
+    vehicleTypeId: values.vehicleTypeId,
+    type: values.type.trim() || null,
     ready: values.ready,
     remarks: values.ready === "no" ? values.remarks.trim() || null : null,
     registrationCardFront: isFile(values.registrationCardFront) ? values.registrationCardFront : undefined,

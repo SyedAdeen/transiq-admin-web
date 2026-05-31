@@ -6,6 +6,7 @@ import { DateInput } from "@/components/forms/date-input";
 import { FormField } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { PakistanCitySelect } from "@/features/bilty/components/pakistan-city-select";
+import { RoutePreview, type RoutePreviewStop } from "@/features/bilty/components/route-preview";
 import type { BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
 
 type RouteStopValue = BiltyFormValues["routeRows"][number];
@@ -97,6 +98,12 @@ export function RouteStopEditor({
   blockedDestinations,
   routeStartTime,
   routeEndTime,
+  previewOrigin,
+  previewDestination,
+  previewOriginDepartureTime,
+  previewDestinationArrivalTime,
+  previewStops,
+  activeStopIndex,
   otherStops,
   onSave,
   onDelete,
@@ -106,6 +113,12 @@ export function RouteStopEditor({
   blockedDestinations: readonly string[];
   routeStartTime: string;
   routeEndTime: string;
+  previewOrigin: string;
+  previewDestination: string;
+  previewOriginDepartureTime: string;
+  previewDestinationArrivalTime: string;
+  previewStops: RoutePreviewStop[];
+  activeStopIndex?: number | null;
   otherStops: readonly StopTimeWindow[];
   onSave: (value: RouteStopValue) => void;
   onDelete?: () => void;
@@ -131,10 +144,20 @@ export function RouteStopEditor({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
-      <div aria-modal="true" role="dialog" className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+      <div aria-modal="true" role="dialog" className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
         <div>
           <h2 className="text-lg font-semibold text-slate-950">{value ? "Edit stop" : "Add stop"}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">Add an intermediate city between origin and final destination.</p>
+        </div>
+        <div className="mt-5">
+          <RoutePreview
+            origin={previewOrigin}
+            destination={previewDestination}
+            originDepartureTime={previewOriginDepartureTime}
+            destinationArrivalTime={previewDestinationArrivalTime}
+            stops={previewStops}
+            activeStopIndex={activeStopIndex}
+          />
         </div>
         <div className="mt-6 space-y-4">
           <FormField label="Stop destination" htmlFor="routeStopDestination" error={errors.destination} required>

@@ -13,6 +13,7 @@ import {
 } from "@/features/vehicles/schemas/vehicle-schema";
 import type { Vehicle } from "@/features/vehicles/types";
 import { useToast } from "@/components/feedback/toast-provider";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { useToastError } from "@/hooks/use-toast-error";
 
 export function AssignDriverDialog({
@@ -34,6 +35,7 @@ export function AssignDriverDialog({
       driverId: vehicle.driverId ?? vehicle.driver?.id ?? "",
     },
   });
+  useClearFieldErrorsOnChange(form);
 
   if (!open) {
     return null;

@@ -18,6 +18,7 @@ import {
 } from "@/features/auth/schemas/auth-schemas";
 import { useAuthStore } from "@/features/auth/store/auth-store";
 import { useToastError } from "@/hooks/use-toast-error";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { clearStoredAuth } from "@/lib/utils/auth";
 import { cn } from "@/lib/utils/cn";
@@ -26,6 +27,7 @@ const navigation = [
   { label: "Dashboard", href: APP_ROUTES.dashboard },
   { label: "Drivers", href: APP_ROUTES.drivers },
   { label: "Vehicles", href: APP_ROUTES.vehicles },
+  { label: "Vehicle Types", href: APP_ROUTES.vehicleTypes },
   { label: "Bilty", href: APP_ROUTES.bilty },
   { label: "Terms & Conditions", href: APP_ROUTES.termsAndConditions },
 ];
@@ -54,6 +56,7 @@ export function AppShell({
       confirmPassword: "",
     },
   });
+  useClearFieldErrorsOnChange(ChangePasswordForm);
 
   function handleLogout() {
     clearStoredAuth();
