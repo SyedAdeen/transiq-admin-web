@@ -5,10 +5,10 @@ import { unwrapApiData } from "@/types/api";
 
 import type {
   AuthResponse,
-  AuthUser,
   ChangePasswordPayload,
   LoginPayload,
   RegisterPayload,
+  User,
 } from "@/features/auth/types";
 
 function normalizeAuthResponse(payload: AuthResponse) {
@@ -39,6 +39,7 @@ export async function register(payload: RegisterPayload) {
     province: payload.province,
     city: payload.city,
     address: payload.address,
+    role: payload.role,
   });
 
   return unwrapApiData<AuthResponse>(response.data);
@@ -54,8 +55,8 @@ export async function login(payload: LoginPayload) {
 }
 
 export async function getProfile() {
-  const response = await apiClient.get("/admin/profile");
-  return unwrapApiData<AuthUser>(response.data);
+  const response = await apiClient.get("/user/profile");
+  return unwrapApiData<User>(response.data);
 }
 
 export async function ChangePassword(payload: ChangePasswordPayload) {

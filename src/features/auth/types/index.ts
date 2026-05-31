@@ -1,6 +1,29 @@
-export type AuthUser = {
+export type UserRole = "superadmin" | "admin" | "operator";
+
+export type Tenant = {
   id?: string;
+  businessName?: string;
+  ntn?: string;
+  strn?: string | null;
+  businessType?: string;
+  province?: string;
+  city?: string;
+  address?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type User = {
+  id: string;
   username: string;
+  email?: string;
+  fullName?: string;
+  cnic?: string;
+  phoneNumber?: string;
+  role: UserRole;
+  approved?: boolean;
+  tenantId?: string | null;
+  tenant?: Tenant | null;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -25,6 +48,7 @@ export type RegisterPayload = {
   province: string;
   city: string;
   address: string;
+  role: UserRole;
 };
 
 export type ChangePasswordPayload = {
@@ -37,6 +61,6 @@ export type AuthResponse = {
   accessToken?: string;
   access_token?: string;
   token?: string;
-  user?: AuthUser;
+  user?: User;
   message?: string;
 };

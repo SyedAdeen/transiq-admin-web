@@ -29,7 +29,7 @@ import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToastError } from "@/hooks/use-toast-error";
 
 const STEPS = [
-  { title: "Account Info", description: "Set secure credentials for your admin account.", fields: ["email", "password", "confirmPassword"] as const },
+  { title: "Account Info", description: "Set secure credentials for your user account.", fields: ["email", "password", "confirmPassword"] as const },
   { title: "Business Info", description: "Add the business registration details for your company.", fields: ["businessName", "ntn", "strn", "businessType"] as const },
   { title: "Owner Details", description: "Capture the owner information for verification and contact.", fields: ["fullName", "cnic", "phoneNumber"] as const },
   { title: "Address", description: "Choose your province and city, then provide the address.", fields: ["province", "city", "address"] as const },
@@ -110,19 +110,29 @@ export function RegisterForm() {
     }
 
     try {
-      await mutation.mutateAsync(pendingRegistration);
-      pushToast({
-        title: "Account created",
-        description: "You can now sign in with your new credentials.",
-        tone: "success",
-      });
+      const result = await mutation.mutateAsync(pendingRegistration);
+      const hasToken = Boolean(result.accessToken ?? result.access_token ?? result.token);
+
+      if (hasToken) {
+        pushToast({
+          title: "Account created",
+          description: "You can now sign in with your new credentials.",
+          tone: "success",
+        });
+      } else {
+        pushToast({
+          title: "Signup submitted",
+          description: result.message ?? "Your account is pending approval. You can sign in after approval.",
+          tone: "info",
+        });
+      }
       router.replace(APP_ROUTES.login);
     } catch (error) {
       showError(error, "Unable to register");
     }
   }
 
-  const shellTitle = isOtpStep ? "Verify OTP" : "Create Admin Account";
+  const shellTitle = isOtpStep ? "Verify OTP" : "Create User Account";
   const shellDescription = isOtpStep
     ? "Enter the OTP to confirm this registration before we create the account."
     : "Register a secure console account for your operations team.";
@@ -295,5 +305,6 @@ function buildRegisterPayload(values: RegisterFormValues): RegisterPayload {
     province: values.province,
     city: values.city,
     address: values.address,
+    role: "superadmin",
   };
 }

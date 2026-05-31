@@ -19,7 +19,7 @@ export function AuthShell({
           <section className="hidden px-10 text-white lg:block">
           <p className="text-xs font-semibold uppercase tracking-[0.32em] text-white/65">Pakistan Freight Network</p>
           <h1 className="mt-6 max-w-lg text-6xl font-semibold tracking-tight">
-            Reliable admin control for bilty movement, fleets, and field drivers.
+            Reliable user control for bilty movement, fleets, and field drivers.
           </h1>
           <p className="mt-6 max-w-xl text-base leading-8 text-white/72">
             Built for dispatch-heavy teams that need a calm, fast interface from booking to delivery.
@@ -27,7 +27,7 @@ export function AuthShell({
         </section>
 
         <Card className="mx-auto w-full max-w-2xl rounded-[32px] p-8 lg:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-primary)]">Admin Portal</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-primary)]">User Portal</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">{title}</h2>
           <p className="mt-3 text-sm leading-6 text-slate-600">{description}</p>
           <div className="mt-8">{children}</div>

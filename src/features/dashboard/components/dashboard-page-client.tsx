@@ -44,7 +44,7 @@ export function DashboardPageClient() {
     <div className="space-y-8">
       <PageHeader
         eyebrow="Operations overview"
-        title="Admin dashboard"
+        title="Dashboard"
         description="Live logistics analytics for fleet readiness, shipment status, and recent movement activity."
       />
 

@@ -86,7 +86,7 @@ export function AppShell({
 
   async function handleChangePasswordSubmit(values: ChangePasswordFormValues) {
     if (!username) {
-      showError(new Error("Authenticated admin email is unavailable."), "Unable to reset password");
+      showError(new Error("Authenticated user email is unavailable."), "Unable to reset password");
       return;
     }
 
@@ -121,7 +121,7 @@ export function AppShell({
         <aside className="border-b border-[var(--color-border)] bg-[#103d2c] px-6 py-6 text-white lg:h-full lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">Transiq</p>
-            <h2 className="mt-2 text-2xl font-semibold">e-Bilty Admin</h2>
+            <h2 className="mt-2 text-2xl font-semibold">e-Bilty</h2>
             <p className="mt-2 text-sm leading-6 text-white/72">
               Dispatch operations, fleets, and driver records in one calm workspace.
             </p>
@@ -156,7 +156,7 @@ export function AppShell({
                   Logistics Control
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
-                  {username ? `Signed in as ${username}` : "Authenticated admin session"}
+                  {username ? `Signed in as ${username}` : "Authenticated user session"}
                 </p>
               </div>
               <div ref={menuRef} className="relative">
@@ -213,7 +213,7 @@ export function AppShell({
           <div aria-modal="true" role="dialog" className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
             <h2 className="text-lg font-semibold text-slate-950">Change password</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Enter your new password to update the admin account for {username ?? "this session"}.
+              Enter your new password to update the user account for {username ?? "this session"}.
             </p>
             <form className="mt-6 space-y-4" onSubmit={ChangePasswordForm.handleSubmit(handleChangePasswordSubmit)}>
               <FormField
