@@ -3,7 +3,14 @@
 import { apiClient } from "@/lib/axios/client";
 import { unwrapApiData } from "@/types/api";
 
-import type { AssignDriverPayload, Vehicle, VehiclePayload } from "@/features/vehicles/types";
+import type {
+  AssignDriverPayload,
+  Vehicle,
+  VehiclePayload,
+  VehicleType,
+  VehicleTypeCreatePayload,
+  VehicleTypeUpdatePayload,
+} from "@/features/vehicles/types";
 
 function hasRegistrationCardFiles(payload: VehiclePayload) {
   return Boolean(payload.registrationCardFront || payload.registrationCardBack);
@@ -22,6 +29,7 @@ function toVehicleFormData(payload: VehiclePayload) {
 
   appendIfPresent(formData, "vehicleNumber", payload.vehicleNumber);
   appendIfPresent(formData, "type", payload.type);
+  appendIfPresent(formData, "vehicleTypeId", payload.vehicleTypeId);
   appendIfPresent(formData, "ready", payload.ready);
   appendIfPresent(formData, "remarks", payload.remarks);
   appendIfPresent(formData, "registrationCardFront", payload.registrationCardFront);
@@ -85,4 +93,23 @@ export async function assignVehicleDriver(id: string, payload: AssignDriverPaylo
 
 export async function deleteVehicle(id: string) {
   await apiClient.delete(`/vehicles/${id}`);
+}
+
+export async function getVehicleTypes() {
+  const response = await apiClient.get("/vehicle-types");
+  return unwrapApiData<VehicleType[]>(response.data);
+}
+
+export async function createVehicleType(payload: VehicleTypeCreatePayload) {
+  const response = await apiClient.post("/vehicle-types", payload);
+  return unwrapApiData<VehicleType>(response.data);
+}
+
+export async function updateVehicleType(id: string, payload: VehicleTypeUpdatePayload) {
+  const response = await apiClient.patch(`/vehicle-types/${id}`, payload);
+  return unwrapApiData<VehicleType>(response.data);
+}
+
+export async function deleteVehicleType(id: string) {
+  await apiClient.delete(`/vehicle-types/${id}`);
 }

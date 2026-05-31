@@ -13,18 +13,12 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { useVehicleTypesQuery } from "@/features/vehicles/hooks";
 import { vehicleSchema, type VehicleFormValues } from "@/features/vehicles/schemas/vehicle-schema";
 import { vehicleBrandOptions, vehicleColorOptions } from "@/features/vehicles/utils/vehicle-options";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { cn } from "@/lib/utils/cn";
 import { formatCnic } from "@/lib/utils/format";
-
-const VEHICLE_TYPE_OPTIONS = [
-  { value: "Truck", label: "Truck" },
-  { value: "Trailer", label: "Trailer" },
-  { value: "Pickup", label: "Pickup" },
-  { value: "Van", label: "Van" },
-  { value: "Tanker", label: "Tanker" },
-] as const;
 
 const FUEL_TYPE_OPTIONS = [
   { value: "Petrol", label: "Petrol" },
@@ -35,6 +29,7 @@ const FUEL_TYPE_OPTIONS = [
 
 const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
 const imageGridClassName = "grid gap-4 md:grid-cols-2";
+const manufacturingYearOptions = Array.from({ length: new Date().getFullYear() - 1949 }, (_, index) => String(new Date().getFullYear() - index));
 
 function isFile(value: VehicleFormValues["registrationCardFront"] | undefined): value is File {
   return typeof File !== "undefined" && value instanceof File;
@@ -75,6 +70,7 @@ function getOptionsWithCurrent(options: ReadonlyArray<{ value: string; label: st
 function getVehicleFormDefaults(defaultValues?: Partial<VehicleFormValues>): DefaultValues<VehicleFormValues> {
   return {
     vehicleNumber: defaultValues?.vehicleNumber ?? "",
+    vehicleTypeId: defaultValues?.vehicleTypeId ?? "",
     type: defaultValues?.type ?? "",
     ready: defaultValues?.ready ?? "no",
     remarks: defaultValues?.remarks ?? "",
@@ -227,6 +223,7 @@ export function VehicleForm({
   onSubmit: (values: VehicleFormValues) => Promise<void>;
   loading?: boolean;
 }) {
+  const vehicleTypesQuery = useVehicleTypesQuery();
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(vehicleSchema),
     defaultValues: getVehicleFormDefaults(defaultValues),
@@ -242,11 +239,33 @@ export function VehicleForm({
   const watchedOwnershipType = useWatch({ control: form.control, name: "ownershipType" }) ?? "independent";
   const watchedFuelType = useWatch({ control: form.control, name: "fuelType" }) ?? "";
   const watchedReady = useWatch({ control: form.control, name: "ready" }) ?? "no";
+  const watchedVehicleTypeId = useWatch({ control: form.control, name: "vehicleTypeId" }) ?? "";
   const makeOptions = getOptionsWithCurrent(vehicleBrandOptions, defaultValues?.make);
   const colorOptions = getOptionsWithCurrent(vehicleColorOptions, defaultValues?.color);
   const fuelCapacityUnit = watchedFuelType === "Electric" ? "kWh" : watchedFuelType === "CNG" ? "kg" : "ltr";
+  const vehicleTypeOptions = useMemo(() => {
+    const options = vehicleTypesQuery.data ?? [];
 
-  function registerDigitsOnlyField(name: "seatingCapacity" | "horsePowerCc" | "manufacturingYear" | "fuelCapacity") {
+    if (!defaultValues?.vehicleTypeId || !defaultValues.type || options.some((vehicleType) => vehicleType.id === defaultValues.vehicleTypeId)) {
+      return options;
+    }
+
+    return [
+      {
+        id: defaultValues.vehicleTypeId,
+        tenantId: null,
+        name: defaultValues.type,
+        isDefault: false,
+        isActive: true,
+      },
+      ...options,
+    ];
+  }, [defaultValues?.type, defaultValues?.vehicleTypeId, vehicleTypesQuery.data]);
+  const selectedVehicleType = vehicleTypeOptions.find((vehicleType) => vehicleType.id === watchedVehicleTypeId);
+
+  useClearFieldErrorsOnChange(form);
+
+  function registerDigitsOnlyField(name: "seatingCapacity" | "horsePowerCc" | "fuelCapacity") {
     return form.register(name, {
       onChange: (event) => {
         form.setValue(name, keepDigitsOnly(event.target.value), {
@@ -263,6 +282,12 @@ export function VehicleForm({
     }
   }, [form, watchedTaxPaidLifetime]);
 
+  useEffect(() => {
+    if (selectedVehicleType && form.getValues("type") !== selectedVehicleType.name) {
+      form.setValue("type", selectedVehicleType.name, { shouldDirty: true });
+    }
+  }, [form, selectedVehicleType]);
+
   return (
     <form className="space-y-4" onKeyDown={handleEnterKeyAsNextField} onSubmit={form.handleSubmit(onSubmit)}>
       <div className="space-y-4">
@@ -278,15 +303,23 @@ export function VehicleForm({
           >
             <Input id="vehicleNumber" {...form.register("vehicleNumber")} />
           </FormField>
-          <FormField label="Type" htmlFor="type" error={form.formState.errors.type?.message} required>
-            <Select id="type" {...form.register("type")}>
+          <input type="hidden" {...form.register("type")} />
+          <FormField
+            label="Vehicle type"
+            htmlFor="vehicleTypeId"
+            error={form.formState.errors.vehicleTypeId?.message}
+            hint={!defaultValues?.vehicleTypeId && defaultValues?.type ? `Legacy type: ${defaultValues.type}` : undefined}
+            required
+          >
+            <Select id="vehicleTypeId" {...form.register("vehicleTypeId")} disabled={vehicleTypesQuery.isLoading}>
               <option value="">Select vehicle type</option>
-              {VEHICLE_TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              {vehicleTypeOptions.map((vehicleType) => (
+                <option key={vehicleType.id} value={vehicleType.id}>
+                  {vehicleType.name}
                 </option>
               ))}
             </Select>
+            {vehicleTypesQuery.isError ? <p className="mt-1 text-xs text-amber-700">Unable to load vehicle types.</p> : null}
           </FormField>
           <FormField label="Ready to move" htmlFor="ready" error={form.formState.errors.ready?.message} required>
             <Select id="ready" {...form.register("ready")}>
@@ -353,13 +386,14 @@ export function VehicleForm({
             error={form.formState.errors.manufacturingYear?.message}
             required
           >
-            <Input
-              id="manufacturingYear"
-              inputMode="numeric"
-              maxLength={4}
-              pattern="[0-9]*"
-              {...registerDigitsOnlyField("manufacturingYear")}
-            />
+            <Select id="manufacturingYear" {...form.register("manufacturingYear")}>
+              <option value="">Select year</option>
+              {manufacturingYearOptions.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </Select>
           </FormField>
           <FormField label="Fuel type" htmlFor="fuelType" error={form.formState.errors.fuelType?.message} required>
             <Select id="fuelType" {...form.register("fuelType")}>

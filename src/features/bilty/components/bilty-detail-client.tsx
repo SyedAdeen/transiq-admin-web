@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useBiltyQuery, useUpdateBiltyStatusMutation } from "@/features/bilty/hooks";
 import type { Bilty, BiltyGoods } from "@/features/bilty/types";
+import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
 import { RoutePreview } from "@/features/bilty/components/route-preview";
 import { useTermsAndConditionsQuery } from "@/features/terms-and-conditions/hooks";
 import { normalizeTermsClauses } from "@/features/terms-and-conditions/utils/terms-and-conditions";
@@ -28,6 +29,7 @@ import {
 } from "@/features/bilty/utils/bilty-form";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate, formatPakPhoneNumber } from "@/lib/utils/format";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { useToastError } from "@/hooks/use-toast-error";
 
 const statusOptions = ["CREATED", "IN_TRANSIT", "DELIVERED", "CANCELLED"];
@@ -44,6 +46,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
       status: biltyQuery.data?.status ?? "pending",
     },
   });
+  useClearFieldErrorsOnChange(form);
 
   async function handleStatusUpdate(values: BiltyStatusFormValues) {
     try {
@@ -151,7 +154,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             title="Transport Info"
             items={[
               { label: "Vehicle Number", value: bilty.vehicle?.vehicleNumber ?? "N/A" },
-              { label: "Vehicle Type", value: bilty.vehicle?.type ?? "N/A" },
+              { label: "Vehicle Type", value: bilty.vehicle ? getVehicleTypeName(bilty.vehicle) : "N/A" },
               { label: "Driver Name", value: bilty.driver?.name ?? "N/A" },
               { label: "Driver Mobile", value: formatPakPhoneNumber(bilty.driver?.phoneNumber) || "N/A" },
               { label: "Driver License", value: bilty.driver?.licenseNumber ?? "N/A" },

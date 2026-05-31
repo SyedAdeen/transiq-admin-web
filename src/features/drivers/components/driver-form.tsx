@@ -22,6 +22,7 @@ import {
   licensingAuthorityOptions,
   pakistanProvinceCityOptions,
 } from "@/features/drivers/utils/driver-form-mappers";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { cn } from "@/lib/utils/cn";
 import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 
@@ -441,6 +442,7 @@ export function DriverForm({
     resolver: zodResolver(driverSchema),
     defaultValues: getDriverFormDefaults(defaultValues),
   });
+  useClearFieldErrorsOnChange(form);
 
   useEffect(() => {
     form.reset(getDriverFormDefaults(defaultValues));

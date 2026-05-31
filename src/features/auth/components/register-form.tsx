@@ -27,6 +27,7 @@ import { registerSchema, type RegisterFormValues } from "@/features/auth/schemas
 import type { RegisterPayload } from "@/features/auth/types";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToastError } from "@/hooks/use-toast-error";
+import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 
 const STEPS = [
   { title: "Account Info", description: "Set secure credentials for your user account.", fields: ["email", "password", "confirmPassword"] as const },
@@ -64,6 +65,7 @@ export function RegisterForm() {
       address: "",
     },
   });
+  useClearFieldErrorsOnChange(form);
 
   const province = useWatch({
     control: form.control,

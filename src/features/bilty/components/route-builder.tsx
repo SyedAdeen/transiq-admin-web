@@ -48,6 +48,7 @@ export function RouteBuilder({
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const editingStop = editingIndex === null ? undefined : routeRows[editingIndex];
+  const canAddStop = Boolean(origin.trim() && destination.trim());
   const blockedDestinations = useMemo(
     () =>
       [
@@ -59,6 +60,10 @@ export function RouteBuilder({
   );
 
   function openAddStop() {
+    if (!canAddStop) {
+      return;
+    }
+
     setEditingIndex(null);
     setEditorOpen(true);
   }
@@ -109,10 +114,18 @@ export function RouteBuilder({
         <div>
           <h3 className="text-sm font-semibold text-slate-800">Route stops</h3>
         </div>
-        <Button type="button" variant="secondary" className="h-9 px-3 py-0" onClick={openAddStop}>
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-9 px-3 py-0"
+          onClick={openAddStop}
+          disabled={!canAddStop}
+          title={canAddStop ? undefined : "Select origin and destination first"}
+        >
           Add Stop
         </Button>
       </div>
+      {!canAddStop ? <p className="text-xs text-slate-500">Select origin and destination before adding route stops.</p> : null}
       <RoutePreview
         origin={origin}
         destination={destination}
@@ -138,6 +151,12 @@ export function RouteBuilder({
           blockedDestinations={blockedDestinations}
           routeStartTime={originDepartureTime}
           routeEndTime={destinationArrivalTime}
+          previewOrigin={origin}
+          previewDestination={destination}
+          previewOriginDepartureTime={originDepartureTime}
+          previewDestinationArrivalTime={destinationArrivalTime}
+          previewStops={routeRows}
+          activeStopIndex={editingIndex}
           otherStops={routeRows.filter((_, index) => index !== editingIndex)}
           onSave={handleSave}
           onDelete={editingIndex === null ? undefined : handleDelete}

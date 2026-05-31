@@ -33,7 +33,8 @@ const cnicSchema = z
 
 export const vehicleSchema = z.object({
   vehicleNumber: z.string().trim().min(1, "Vehicle number is required."),
-  type: z.string().trim().min(1, "Vehicle type is required."),
+  vehicleTypeId: z.string().trim().min(1, "Vehicle type is required."),
+  type: z.string().trim(),
   ready: z.enum(["yes", "no"], { message: "Ready to move is required." }),
   remarks: z.string().trim(),
   registrationCardFront: registrationCardImage("Registration card front image"),
