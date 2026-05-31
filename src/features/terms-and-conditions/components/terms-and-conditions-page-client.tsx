@@ -130,7 +130,6 @@ export function TermsAndConditionsPageClient() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Tenant settings"
         title="Terms & Conditions"
         description="Manage the clauses shown during bilty creation and review."
         actions={
