@@ -7,6 +7,11 @@ import type { Bilty, BiltyNextNumber, CreateBiltyPayload, TransportDetailsOption
 import type { Driver } from "@/features/drivers/types";
 import type { Vehicle } from "@/features/vehicles/types";
 
+function getFilenameFromContentDisposition(value?: string) {
+  const match = value?.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+  return match?.[1] ? decodeURIComponent(match[1].replace(/"$/, "")) : undefined;
+}
+
 export async function getBilties() {
   const response = await apiClient.get("/bilty");
   return unwrapApiData<Bilty[]>(response.data);
@@ -45,4 +50,15 @@ export async function getTransportDetailsOptions() {
 export async function updateBiltyStatus(id: string, payload: UpdateBiltyStatusPayload) {
   const response = await apiClient.patch(`/bilty/${id}/status`, payload);
   return unwrapApiData<Bilty>(response.data);
+}
+
+export async function getBiltyPdf(id: string) {
+  const response = await apiClient.get<Blob>(`/bilty/${id}/pdf`, {
+    responseType: "blob",
+  });
+
+  return {
+    blob: response.data,
+    filename: getFilenameFromContentDisposition(response.headers["content-disposition"]),
+  };
 }

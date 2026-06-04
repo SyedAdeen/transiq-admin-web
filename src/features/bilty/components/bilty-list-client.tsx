@@ -64,7 +64,6 @@ export function BiltyListClient() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Shipment movement"
         title="Bilty"
         description="Monitor bilty records, route details, and shipment progression."
         actions={
