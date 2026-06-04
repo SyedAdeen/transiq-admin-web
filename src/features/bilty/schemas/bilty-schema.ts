@@ -115,16 +115,13 @@ export const biltySchema = z.object({
   departureDateTime: z.string().trim().refine(isValidDateTimeInput, "Departure date & time is required."),
   arrivalDateTime: z.string().trim().refine(isValidDateTimeInput, "Arrival date & time is required."),
   containerTypeId: z.string().trim(),
-  containerNumber: z
-    .string()
-    .trim()
-    .refine((value) => !value || value.length === 11, "Container number must be exactly 11 characters."),
-  isoCode: z.string().trim().refine((value) => !value || value.length === 4, "ISO code must be exactly 4 characters."),
+  containerNumber: z.string().trim(),
+  isoCode: z.string().trim(),
   containerSealNumber: z.string().trim(),
-  containerTareWeight: optionalPositiveNumber(),
-  containerMaxGrossWeight: optionalPositiveNumber(),
-  containerPayload: optionalPositiveNumber(),
-  containerCubicCapacity: optionalPositiveNumber(),
+  containerTareWeight: z.string().trim(),
+  containerMaxGrossWeight: z.string().trim(),
+  containerPayload: z.string().trim(),
+  containerCubicCapacity: z.string().trim(),
   tankerTypeId: z.string().trim(),
   tankCapacityLiters: optionalPositiveNumber(),
   compartmentsCount: optionalPositiveNumber(),

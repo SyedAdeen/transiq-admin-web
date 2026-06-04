@@ -32,7 +32,11 @@ const cnicSchema = z
   .refine((value) => value.replace(/\D/g, "").length === 13, "CNIC must contain exactly 13 digits.");
 
 export const vehicleSchema = z.object({
-  vehicleNumber: z.string().trim().min(1, "Vehicle number is required."),
+  vehicleNumber: z
+    .string()
+    .trim()
+    .min(1, "Vehicle number is required.")
+    .regex(/^[A-Z]{1,4}-\d{1,4}$/, "Registration number must use ABCD-1919 format."),
   vehicleTypeId: z.string().trim().min(1, "Vehicle type is required."),
   type: z.string().trim(),
   ready: z.enum(["yes", "no"], { message: "Ready to move is required." }),
