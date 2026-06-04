@@ -120,16 +120,13 @@ function getRouteRowSortValue(row: { arrivalTime?: string | null; departureTime?
 
 function toOptionalNumber(value: string) {
   const trimmed = value.trim();
-  return trimmed ? Number(trimmed) : undefined;
-}
 
-function toIsoDateString(value: string) {
-  return new Date(`${value}T00:00:00.000Z`).toISOString();
-}
+  if (!trimmed) {
+    return undefined;
+  }
 
-function toOptionalIsoDateString(value: string) {
-  const trimmed = value.trim();
-  return trimmed ? toIsoDateString(trimmed) : undefined;
+  const numberValue = Number(trimmed);
+  return Number.isFinite(numberValue) ? numberValue : undefined;
 }
 
 function optionalTrimmed(value: string) {
@@ -239,8 +236,8 @@ function hasDetailValues(record: Record<string, unknown>) {
 }
 
 function buildTransportDetails(values: BiltyFormValues, transportType?: NormalizedTransportType): BiltyTransportDetailsPayload | undefined {
-  if (transportType === "container") {
-    const container = {
+  if (transportType === "trailer") {
+    const trailer = {
       containerTypeId: optionalTrimmed(values.containerTypeId),
       containerNumber: optionalTrimmed(values.containerNumber),
       isoCode: optionalTrimmed(values.isoCode),
@@ -251,67 +248,7 @@ function buildTransportDetails(values: BiltyFormValues, transportType?: Normaliz
       cubicCapacity: toOptionalNumber(values.containerCubicCapacity),
     };
 
-    return hasDetailValues(container) ? { container } : undefined;
-  }
-
-  if (transportType === "tanker") {
-    const compartmentDetails = optionalTrimmed(values.compartmentDetails);
-    const tanker = {
-      tankerTypeId: optionalTrimmed(values.tankerTypeId),
-      tankCapacityLiters: toOptionalNumber(values.tankCapacityLiters),
-      compartmentsCount: toOptionalNumber(values.compartmentsCount),
-      compartmentDetails: compartmentDetails ? JSON.parse(compartmentDetails) : undefined,
-      materialType: optionalTrimmed(values.materialType),
-      sealNumber: optionalTrimmed(values.tankerSealNumber),
-      calibrationCertificateNumber: optionalTrimmed(values.calibrationCertificateNumber),
-      pressureTestCertificateNumber: optionalTrimmed(values.pressureTestCertificateNumber),
-      hazardousGoodsPermitNumber: optionalTrimmed(values.hazardousGoodsPermitNumber),
-      calibrationExpiryDate: toOptionalIsoDateString(values.calibrationExpiryDate),
-      pressureTestExpiryDate: toOptionalIsoDateString(values.pressureTestExpiryDate),
-      lastCleaningDate: toOptionalIsoDateString(values.lastCleaningDate),
-      hazardousGoodsPermitExpiry: toOptionalIsoDateString(values.hazardousGoodsPermitExpiry),
-    };
-
-    return hasDetailValues(tanker) ? { tanker } : undefined;
-  }
-
-  if (transportType === "trailer") {
-    const trailer = {
-      trailerTypeId: optionalTrimmed(values.trailerTypeId),
-      maxGrossWeight: toOptionalNumber(values.trailerMaxGrossWeight),
-      payloadCapacity: toOptionalNumber(values.payloadCapacity),
-    };
-
     return hasDetailValues(trailer) ? { trailer } : undefined;
-  }
-
-  if (transportType === "truck") {
-    const truck = {
-      truckBodyTypeId: optionalTrimmed(values.truckBodyTypeId),
-      axleConfiguration: optionalTrimmed(values.truckAxleConfiguration),
-      permitNumber: optionalTrimmed(values.permitNumber),
-      loadCapacity: toOptionalNumber(values.loadCapacity),
-      bodyLength: toOptionalNumber(values.bodyLength),
-      bodyWidth: toOptionalNumber(values.bodyWidth),
-      bodyHeight: toOptionalNumber(values.bodyHeight),
-      isCovered: values.truckIsCovered || undefined,
-      permitExpiryDate: toOptionalIsoDateString(values.permitExpiryDate),
-    };
-
-    return hasDetailValues(truck) ? { truck } : undefined;
-  }
-
-  if (transportType === "pickup-van") {
-    const pickupVan = {
-      pickupVanTypeId: optionalTrimmed(values.pickupVanTypeId),
-      loadCapacity: toOptionalNumber(values.pickupVanLoadCapacity),
-      cargoLength: toOptionalNumber(values.cargoLength),
-      cargoWidth: toOptionalNumber(values.cargoWidth),
-      cargoHeight: toOptionalNumber(values.cargoHeight),
-      isCovered: values.pickupVanIsCovered || undefined,
-    };
-
-    return hasDetailValues(pickupVan) ? { pickupVan } : undefined;
   }
 
   return undefined;
@@ -546,14 +483,14 @@ export function mapBiltyToFormValues(bilty?: Bilty): Partial<BiltyFormValues> | 
     issuedBy: bilty.issuedBy,
     departureDateTime: bilty.departureDateTime,
     arrivalDateTime: bilty.arrivalDateTime,
-    containerTypeId: bilty.containerDetail?.containerTypeId ?? "",
-    containerNumber: bilty.containerDetail?.containerNumber ?? "",
-    isoCode: bilty.containerDetail?.isoCode ?? "",
-    containerSealNumber: bilty.containerDetail?.sealNumber ?? "",
-    containerTareWeight: bilty.containerDetail?.tareWeight?.toString() ?? "",
-    containerMaxGrossWeight: bilty.containerDetail?.maxGrossWeight?.toString() ?? "",
-    containerPayload: bilty.containerDetail?.payload?.toString() ?? "",
-    containerCubicCapacity: bilty.containerDetail?.cubicCapacity?.toString() ?? "",
+    containerTypeId: bilty.containerDetail?.containerTypeId ?? bilty.trailerDetail?.containerTypeId ?? "",
+    containerNumber: bilty.containerDetail?.containerNumber ?? bilty.trailerDetail?.containerNumber ?? "",
+    isoCode: bilty.containerDetail?.isoCode ?? bilty.trailerDetail?.isoCode ?? "",
+    containerSealNumber: bilty.containerDetail?.sealNumber ?? bilty.trailerDetail?.sealNumber ?? "",
+    containerTareWeight: bilty.containerDetail?.tareWeight?.toString() ?? bilty.trailerDetail?.tareWeight?.toString() ?? "",
+    containerMaxGrossWeight: bilty.containerDetail?.maxGrossWeight?.toString() ?? bilty.trailerDetail?.maxGrossWeight?.toString() ?? "",
+    containerPayload: bilty.containerDetail?.payload?.toString() ?? bilty.trailerDetail?.payload?.toString() ?? "",
+    containerCubicCapacity: bilty.containerDetail?.cubicCapacity?.toString() ?? bilty.trailerDetail?.cubicCapacity?.toString() ?? "",
     tankerTypeId: bilty.tankerDetail?.tankerTypeId ?? "",
     tankCapacityLiters: bilty.tankerDetail?.tankCapacityLiters?.toString() ?? "",
     compartmentsCount: bilty.tankerDetail?.compartmentsCount?.toString() ?? "",

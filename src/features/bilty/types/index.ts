@@ -64,6 +64,9 @@ export type TankerTransportDetailPayload = {
 export type TrailerTransportDetailPayload = {
   trailerTypeId?: string;
   containerTypeId?: string;
+  containerNumber?: string;
+  isoCode?: string;
+  sealNumber?: string;
   trailerRegistrationNumber?: string;
   trailerChassisNumber?: string;
   axleConfiguration?: string;
@@ -71,6 +74,8 @@ export type TrailerTransportDetailPayload = {
   trailerLength?: TransportNumber;
   tareWeight?: TransportNumber;
   maxGrossWeight?: TransportNumber;
+  payload?: TransportNumber;
+  cubicCapacity?: TransportNumber;
   payloadCapacity?: TransportNumber;
 };
 

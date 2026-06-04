@@ -295,8 +295,13 @@ function getTransportDetailSection(bilty: Bilty) {
   if (bilty.trailerDetail) {
     return [
       { label: "Container Type", value: bilty.trailerDetail.containerType?.name ?? bilty.trailerDetail.trailerType?.name ?? "N/A" },
+      { label: "Container Number", value: bilty.trailerDetail.containerNumber ?? "N/A" },
+      { label: "ISO Code", value: bilty.trailerDetail.isoCode ?? "N/A" },
+      { label: "Seal Number", value: bilty.trailerDetail.sealNumber ?? "N/A" },
+      { label: "Tare Weight (kg)", value: formatNumber(bilty.trailerDetail.tareWeight) },
       { label: "Max Gross Weight (kg)", value: formatNumber(bilty.trailerDetail.maxGrossWeight) },
-      { label: "Payload Capacity (kg)", value: formatNumber(bilty.trailerDetail.payloadCapacity) },
+      { label: "Payload (kg)", value: formatNumber(bilty.trailerDetail.payload) },
+      { label: "Cubic Capacity", value: formatNumber(bilty.trailerDetail.cubicCapacity) },
     ];
   }
 

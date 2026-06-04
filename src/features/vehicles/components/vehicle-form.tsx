@@ -59,6 +59,31 @@ function keepDigitsOnly(value: string) {
   return value.replace(/\D/g, "");
 }
 
+function formatRegistrationNumber(value?: string | null) {
+  const normalized = (value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  let letters = "";
+  let digits = "";
+  let digitEntryStarted = false;
+
+  for (const character of normalized) {
+    if (/\d/.test(character)) {
+      digitEntryStarted = true;
+
+      if (letters && digits.length < 4) {
+        digits += character;
+      }
+
+      continue;
+    }
+
+    if (!digitEntryStarted && letters.length < 4) {
+      letters += character;
+    }
+  }
+
+  return digits ? `${letters}-${digits}` : letters;
+}
+
 function getOptionsWithCurrent(options: ReadonlyArray<{ value: string; label: string }>, currentValue?: string) {
   if (!currentValue || options.some((option) => option.value === currentValue)) {
     return options;
@@ -69,7 +94,7 @@ function getOptionsWithCurrent(options: ReadonlyArray<{ value: string; label: st
 
 function getVehicleFormDefaults(defaultValues?: Partial<VehicleFormValues>): DefaultValues<VehicleFormValues> {
   return {
-    vehicleNumber: defaultValues?.vehicleNumber ?? "",
+    vehicleNumber: formatRegistrationNumber(defaultValues?.vehicleNumber),
     vehicleTypeId: defaultValues?.vehicleTypeId ?? "",
     type: defaultValues?.type ?? "",
     ready: defaultValues?.ready ?? "no",
@@ -299,16 +324,29 @@ export function VehicleForm({
             label="Registration number"
             htmlFor="vehicleNumber"
             error={form.formState.errors.vehicleNumber?.message}
+            hint="Use up to 4 letters, then up to 4 digits"
             required
           >
-            <Input id="vehicleNumber" {...form.register("vehicleNumber")} />
+            <Input
+              id="vehicleNumber"
+              maxLength={12}
+              placeholder="ABCD-1919"
+              {...form.register("vehicleNumber", {
+                onChange: (event) => {
+                  form.setValue("vehicleNumber", formatRegistrationNumber(event.target.value), {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                },
+              })}
+            />
           </FormField>
           <input type="hidden" {...form.register("type")} />
           <FormField
             label="Vehicle type"
             htmlFor="vehicleTypeId"
             error={form.formState.errors.vehicleTypeId?.message}
-            hint={!defaultValues?.vehicleTypeId && defaultValues?.type ? `Legacy type: ${defaultValues.type}` : undefined}
+            hint={!defaultValues?.vehicleTypeId && defaultValues?.type ? `` : undefined}
             required
           >
             <Select id="vehicleTypeId" {...form.register("vehicleTypeId")} disabled={vehicleTypesQuery.isLoading}>
