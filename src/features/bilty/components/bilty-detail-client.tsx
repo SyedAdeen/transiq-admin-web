@@ -2,8 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
-import type { ReactNode } from "react";
-import { useForm } from "react-hook-form";
+import { useState, type ReactNode } from "react";
+import { useForm, useWatch } from "react-hook-form";
 
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/feedback/toast-provider";
+import { getBiltyPdf } from "@/features/bilty/api";
 import { useBiltyQuery, useUpdateBiltyStatusMutation } from "@/features/bilty/hooks";
 import type { Bilty, BiltyGoods } from "@/features/bilty/types";
 import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
@@ -28,7 +29,7 @@ import {
   formatBiltyDateOnly,
 } from "@/features/bilty/utils/bilty-form";
 import { getErrorMessage } from "@/lib/utils/errors";
-import { formatDate, formatPakPhoneNumber } from "@/lib/utils/format";
+import { formatCnic, formatDate, formatPakPhoneNumber } from "@/lib/utils/format";
 import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { useToastError } from "@/hooks/use-toast-error";
 
@@ -40,6 +41,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const statusMutation = useUpdateBiltyStatusMutation(biltyId);
   const { pushToast } = useToast();
   const showError = useToastError();
+  const [pdfLoading, setPdfLoading] = useState(false);
   const form = useForm<BiltyStatusFormValues>({
     resolver: zodResolver(biltyStatusSchema),
     values: {
@@ -47,13 +49,44 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
     },
   });
   useClearFieldErrorsOnChange(form);
+  const watchedStatus = useWatch({ control: form.control, name: "status" });
 
   async function handleStatusUpdate(values: BiltyStatusFormValues) {
+    if (values.status === biltyQuery.data?.status) {
+      return;
+    }
+
     try {
       await statusMutation.mutateAsync(values);
       pushToast({ title: "Status updated", tone: "success" });
     } catch (error) {
       showError(error, "Unable to update status");
+    }
+  }
+
+  async function handlePrintPdf(biltyNumber?: string | null) {
+    setPdfLoading(true);
+
+    try {
+      const { blob, filename } = await getBiltyPdf(biltyId);
+      const pdfUrl = window.URL.createObjectURL(blob);
+      const fallbackFilename = `bilty-${biltyNumber || biltyId}.pdf`;
+      const opened = window.open(pdfUrl, "_blank");
+
+      if (!opened) {
+        const anchor = document.createElement("a");
+        anchor.href = pdfUrl;
+        anchor.download = filename || fallbackFilename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      }
+
+      window.setTimeout(() => window.URL.revokeObjectURL(pdfUrl), 10000);
+    } catch (error) {
+      showError(error, "Unable to generate PDF");
+    } finally {
+      setPdfLoading(false);
     }
   }
 
@@ -75,23 +108,34 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const routeStops = (bilty.routes ?? []).filter((route) => route.destination && route.destination !== bilty.origin && route.destination !== bilty.destination);
   const departureTime = bilty.departureDateTime;
   const arrivalTime = bilty.arrivalDateTime;
+  const statusChanged = watchedStatus !== bilty.status;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Shipment movement"
         title={bilty.biltyNumber ? `Bilty ${bilty.biltyNumber}` : "Bilty details"}
         description="Review route details, assignment information, and shipment progress."
         actions={
           bilty.qrCode ? (
-            <div className="rounded-2xl border border-[var(--color-border)] bg-white p-3">
-              <Image
-                src={bilty.qrCode}
-                alt={`QR code for ${bilty.biltyNumber ?? "this bilty"}`}
-                width={128}
-                height={128}
-                className="h-28 w-28 rounded-xl border border-[var(--color-border)] bg-white p-2 object-contain"
-              />
+            <div className="flex flex-col items-center gap-3">
+              <div className="rounded-2xl border border-[var(--color-border)] bg-white p-3">
+                <Image
+                  src={bilty.qrCode}
+                  alt={`QR code for ${bilty.biltyNumber ?? "this bilty"}`}
+                  width={128}
+                  height={128}
+                  className="h-28 w-28 rounded-xl border border-[var(--color-border)] bg-white p-2 object-contain"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-9 px-3 py-0"
+                onClick={() => handlePrintPdf(bilty.biltyNumber)}
+                loading={pdfLoading}
+              >
+                {pdfLoading ? "Generating PDF..." : "Print PDF"}
+              </Button>
             </div>
           ) : null
         }
@@ -121,7 +165,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
                 ))}
               </Select>
               <p className="min-h-5 text-xs text-rose-600">{form.formState.errors.status?.message ?? " "}</p>
-              <Button type="submit" loading={statusMutation.isPending}>
+              <Button type="submit" loading={statusMutation.isPending} disabled={!statusChanged}>
                 Update status
               </Button>
             </form>
@@ -144,10 +188,13 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
           <DetailSection
             title="Header"
             items={[
+              {
+                label: "Status",
+                value: <StatusBadge status={bilty.status} />,
+              },
+              { label: "Issue Date & Time", value: formatDate(bilty.issueDateTime) },
               { label: "Bilty Number", value: bilty.biltyNumber ?? bilty.id },
               { label: "Date", value: formatBiltyDateOnly(bilty.date ?? bilty.createdAt) },
-              { label: "Status", value: bilty.status ?? "N/A" },
-              { label: "Terms & Conditions", value: bilty.termsConditions ? "Accepted" : "Not accepted" },
             ]}
           />
           <DetailSection
@@ -155,9 +202,12 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             items={[
               { label: "Vehicle Number", value: bilty.vehicle?.vehicleNumber ?? "N/A" },
               { label: "Vehicle Type", value: bilty.vehicle ? getVehicleTypeName(bilty.vehicle) : "N/A" },
-              { label: "Driver Name", value: bilty.driver?.name ?? "N/A" },
-              { label: "Driver Mobile", value: formatPakPhoneNumber(bilty.driver?.phoneNumber) || "N/A" },
+              { label: "Vehicle Make", value: bilty.vehicle?.make ?? "N/A" },
+              { label: "Vehicle Chassis Number", value: bilty.vehicle?.chassisNumber ?? "N/A" },
+              { label: "Driver", value: bilty.driver?.name ?? "N/A" },
+              { label: "Driver CNIC", value: formatCnic(bilty.driver?.cnic) || "N/A" },
               { label: "Driver License", value: bilty.driver?.licenseNumber ?? "N/A" },
+              { label: "Driver Mobile", value: formatPakPhoneNumber(bilty.driver?.phoneNumber) || "N/A" },
             ]}
           />
           {transportDetailItems ? <DetailSection title="Transport Details" items={transportDetailItems} /> : null}
@@ -166,6 +216,8 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             items={[
               { label: "Origin", value: bilty.origin },
               { label: "Destination", value: bilty.destination },
+              { label: "Origin Departure Date & Time", value: formatDate(departureTime) },
+              { label: "Destination Arrival Date & Time", value: formatDate(arrivalTime) },
             ]}
           />
           <RoutePreview
@@ -192,18 +244,10 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
           <DetailSection
             title="Approvals"
             items={[
+              { label: "Issued By", value: bilty.issuedBy ?? "N/A" },
               { label: "Prepared By", value: bilty.preparedBy ?? "N/A" },
               { label: "Verified By", value: bilty.verifiedBy ?? "N/A" },
               { label: "Approved By", value: bilty.approvedBy ?? "N/A" },
-              { label: "Issued By", value: bilty.issuedBy ?? "N/A" },
-            ]}
-          />
-          <DetailSection
-            title="Timeline"
-            items={[
-              { label: "Issue Date & Time", value: formatDate(bilty.issueDateTime) },
-              { label: "Departure", value: formatDate(departureTime) },
-              { label: "Arrival", value: formatDate(arrivalTime) },
             ]}
           />
           <TermsDisplay
@@ -347,12 +391,12 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
   const currency = rows[0]?.currency ?? bilty.currency ?? "PKR";
 
   if (!rows.length) {
-    return <DetailSection title="Goods" items={[{ label: "Goods", value: "N/A" }]} />;
+    return <DetailSection title="Goods Details" items={[{ label: "Goods", value: "N/A" }]} />;
   }
 
   return (
     <div className="space-y-3">
-      <h2 className="text-base font-semibold text-slate-950">Goods</h2>
+      <h2 className="text-base font-semibold text-slate-950">Goods Details</h2>
       <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-white">
         <table className="min-w-[1160px] w-full border-collapse text-sm">
           <thead className="bg-[var(--color-surface-muted)] text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
@@ -451,7 +495,7 @@ function DetailSection({
   return (
     <div className="space-y-3">
       <h2 className="text-base font-semibold text-slate-950">{title}</h2>
-      <dl className="grid gap-5 sm:grid-cols-2">
+      <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((item) => (
           <Detail key={item.label} label={item.label} value={item.value} />
         ))}

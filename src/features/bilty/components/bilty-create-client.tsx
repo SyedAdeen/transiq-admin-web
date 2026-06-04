@@ -36,7 +36,6 @@ export function BiltyCreateClient() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Shipment movement"
         title="Create bilty"
         description="Issue a new bilty with a vehicle, driver, and route assignment."
       />
