@@ -42,6 +42,7 @@ export type RegisterPayload = {
   ntn: string;
   strn: string;
   businessType: string;
+  logo?: string;
   fullName: string;
   cnic: string;
   phoneNumber: string;

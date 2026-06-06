@@ -21,6 +21,7 @@ export const registerSchema = z
       .trim()
       .refine((value) => value === "" || /^\d+$/.test(value), "STRN must contain only digits."),
     businessType: z.string().trim().min(1, "Business type is required."),
+    logo: z.string().trim().optional(),
     fullName: z.string().trim().min(1, "Full name is required."),
     cnic: driverSchema.shape.cnic,
     phoneNumber: z

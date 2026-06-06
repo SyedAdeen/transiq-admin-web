@@ -1,9 +1,12 @@
 "use client";
 
+import Image from "next/image";
+import { useRef, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
 import { SearchableSelect } from "@/components/forms/searchable-select";
 import { FormField } from "@/components/forms/form-field";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PasswordInput } from "@/features/auth/components/password-input";
@@ -14,6 +17,24 @@ import {
 } from "@/features/auth/constants/register-options";
 import type { RegisterFormValues } from "@/features/auth/schemas/auth-schemas";
 import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
+
+function readFileAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+        return;
+      }
+
+      reject(new Error("Unable to read file."));
+    };
+
+    reader.onerror = () => reject(reader.error ?? new Error("Unable to read file."));
+    reader.readAsDataURL(file);
+  });
+}
 
 export function AccountInfoForm({ form }: { form: UseFormReturn<RegisterFormValues> }) {
   return (
@@ -40,6 +61,8 @@ export function AccountInfoForm({ form }: { form: UseFormReturn<RegisterFormValu
 }
 
 export function BusinessInfoForm({ form }: { form: UseFormReturn<RegisterFormValues> }) {
+  const logo = form.watch("logo") ?? "";
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <FormField label="Business name" htmlFor="businessName" error={form.formState.errors.businessName?.message}>
@@ -61,7 +84,116 @@ export function BusinessInfoForm({ form }: { form: UseFormReturn<RegisterFormVal
           ))}
         </Select>
       </FormField>
+      <LogoUploadField
+        value={logo}
+        error={form.formState.errors.logo?.message}
+        onChange={(value) =>
+          form.setValue("logo", value, {
+            shouldDirty: true,
+            shouldValidate: true,
+          })
+        }
+      />
     </div>
+  );
+}
+
+function LogoUploadField({
+  value,
+  error,
+  onChange,
+}: {
+  value?: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  const [isReading, setIsReading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+      return;
+    }
+
+    setIsReading(true);
+    setUploadError(null);
+
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      onChange(dataUrl);
+    } catch {
+      setUploadError("Unable to read selected file.");
+    } finally {
+      setIsReading(false);
+      event.target.value = "";
+    }
+  }
+
+  return (
+    <>
+      <FormField label="Logo" htmlFor="logo" error={error ?? uploadError ?? undefined} hint="Optional">
+        <div className="flex items-start gap-3.5">
+          <input ref={inputRef} id="logo" type="file" accept="image/*" onChange={handleFileChange} disabled={isReading} className="sr-only" />
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-9 shrink-0 px-3 py-0"
+            onClick={() => inputRef.current?.click()}
+            disabled={isReading}
+          >
+            {isReading ? "Reading image..." : "Upload logo"}
+          </Button>
+          {value ? (
+            <span
+              role="button"
+              tabIndex={0}
+              className="-mt-7 block w-fit shrink-0 cursor-zoom-in"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setIsPreviewOpen(true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setIsPreviewOpen(true);
+                }
+              }}
+            >
+              <Image
+                src={value}
+                alt="Logo"
+                width={80}
+                height={80}
+                unoptimized
+                className="h-20 w-20 rounded-full border border-[var(--color-border)] bg-white object-contain p-2"
+              />
+            </span>
+          ) : (
+            <div className="relative -mt-7 flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-surface-muted)] text-lg font-semibold text-slate-400">
+              L
+            </div>
+          )}
+        </div>
+      </FormField>
+      {value && isPreviewOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Logo preview"
+          onClick={() => setIsPreviewOpen(false)}
+        >
+          <div className="max-h-full max-w-5xl rounded-2xl bg-white p-3" onClick={(event) => event.stopPropagation()}>
+            <Image src={value} alt="Logo" width={720} height={720} unoptimized className="max-h-[80vh] w-auto max-w-full object-contain" />
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
