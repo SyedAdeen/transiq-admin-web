@@ -1,3 +1,5 @@
+import { pakistanProvinceCityOptions } from "@/features/drivers/utils/driver-form-mappers";
+
 export const BUSINESS_TYPE_OPTIONS = [
   { value: "Sole Proprietor", label: "Sole Proprietor" },
   { value: "Partnership", label: "Partnership" },
@@ -6,28 +8,23 @@ export const BUSINESS_TYPE_OPTIONS = [
   { value: "Other", label: "Other" },
 ] as const;
 
-export const PROVINCE_OPTIONS = [
-  { value: "Punjab", label: "Punjab" },
-  { value: "Sindh", label: "Sindh" },
-  { value: "Balochistan", label: "Balochistan" },
-  { value: "KPK", label: "KPK" },
-] as const;
+type SelectOption = {
+  value: string;
+  label: string;
+};
 
-export const CITY_OPTIONS_BY_PROVINCE = {
-  Punjab: [
-    { value: "Lahore", label: "Lahore" },
-    { value: "Faisalabad", label: "Faisalabad" },
-    { value: "Rawalpindi", label: "Rawalpindi" },
-  ],
-  Sindh: [
-    { value: "Karachi", label: "Karachi" },
-    { value: "Hyderabad", label: "Hyderabad" },
-  ],
-  KPK: [
-    { value: "Peshawar", label: "Peshawar" },
-    { value: "Abbottabad", label: "Abbottabad" },
-  ],
-  Balochistan: [{ value: "Quetta", label: "Quetta" }],
-} as const;
+export const PROVINCE_OPTIONS = pakistanProvinceCityOptions.map((option) => ({
+  value: option.province,
+  label: option.province,
+})) satisfies SelectOption[];
+
+export const CITY_OPTIONS_BY_PROVINCE = Object.fromEntries(
+  pakistanProvinceCityOptions.map((option) => [
+    option.province,
+    [...option.cities]
+      .sort((first, second) => first.localeCompare(second))
+      .map((city) => ({ value: city, label: city })),
+  ]),
+) as Record<(typeof pakistanProvinceCityOptions)[number]["province"], SelectOption[]>;
 
 export type ProvinceValue = keyof typeof CITY_OPTIONS_BY_PROVINCE;
