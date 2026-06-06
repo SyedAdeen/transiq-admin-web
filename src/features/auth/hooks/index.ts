@@ -2,9 +2,26 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ChangePassword, getProfile, login, register } from "@/features/auth/api";
+import {
+  ChangePassword,
+  acceptStaffInvitation,
+  getProfile,
+  login,
+  register,
+  resendRegistrationOtp,
+  startRegistration,
+  validateStaffInvitation,
+  verifyRegistrationOtp,
+} from "@/features/auth/api";
 import { useAuthStore } from "@/features/auth/store/auth-store";
-import type { ChangePasswordPayload, LoginPayload, RegisterPayload } from "@/features/auth/types";
+import type {
+  AcceptStaffInvitationPayload,
+  ChangePasswordPayload,
+  LoginPayload,
+  RegisterPayload,
+  RegisterResendOtpPayload,
+  RegisterVerifyOtpPayload,
+} from "@/features/auth/types";
 import { queryKeys } from "@/lib/constants/query-keys";
 import { saveAuthToken } from "@/lib/utils/auth";
 
@@ -34,6 +51,24 @@ export function useRegisterMutation() {
   });
 }
 
+export function useStartRegistrationMutation() {
+  return useMutation({
+    mutationFn: (payload: RegisterPayload) => startRegistration(payload),
+  });
+}
+
+export function useVerifyRegistrationOtpMutation() {
+  return useMutation({
+    mutationFn: (payload: RegisterVerifyOtpPayload) => verifyRegistrationOtp(payload),
+  });
+}
+
+export function useResendRegistrationOtpMutation() {
+  return useMutation({
+    mutationFn: (payload: RegisterResendOtpPayload) => resendRegistrationOtp(payload),
+  });
+}
+
 export function useChangePasswordMutation() {
   return useMutation({
     mutationFn: (payload: ChangePasswordPayload) => ChangePassword(payload),
@@ -48,5 +83,20 @@ export function useProfileQuery(enabled = true) {
     queryFn: getProfile,
     enabled: enabled && Boolean(token),
     staleTime: 60_000,
+  });
+}
+
+export function useValidateStaffInvitationQuery(token: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.auth.staffInvitation(token),
+    queryFn: () => validateStaffInvitation(token),
+    enabled: enabled && Boolean(token),
+    retry: false,
+  });
+}
+
+export function useAcceptStaffInvitationMutation() {
+  return useMutation({
+    mutationFn: (payload: AcceptStaffInvitationPayload) => acceptStaffInvitation(payload),
   });
 }

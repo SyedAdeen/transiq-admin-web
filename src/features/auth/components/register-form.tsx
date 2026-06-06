@@ -22,12 +22,20 @@ import {
   OwnerDetailsForm,
 } from "@/features/auth/components/register-step-sections";
 import { RegisterStepper } from "@/features/auth/components/register-stepper";
-import { useRegisterMutation } from "@/features/auth/hooks";
+import {
+  useResendRegistrationOtpMutation,
+  useStartRegistrationMutation,
+  useVerifyRegistrationOtpMutation,
+} from "@/features/auth/hooks";
 import { registerSchema, type RegisterFormValues } from "@/features/auth/schemas/auth-schemas";
 import type { RegisterPayload } from "@/features/auth/types";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { useToastError } from "@/hooks/use-toast-error";
 import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
+import { stripPakPhoneNumber } from "@/lib/utils/format";
+import { getErrorMessage } from "@/lib/utils/errors";
+
+const MAX_OTP_ATTEMPTS = 5;
 
 const STEPS = [
   { title: "Account Info", description: "Set secure credentials for your user account.", fields: ["email", "password", "confirmPassword"] as const },
@@ -40,12 +48,17 @@ export function RegisterForm() {
   const router = useRouter();
   const { pushToast } = useToast();
   const showError = useToastError();
-  const mutation = useRegisterMutation();
+  const startRegistrationMutation = useStartRegistrationMutation();
+  const verifyOtpMutation = useVerifyRegistrationOtpMutation();
+  const resendOtpMutation = useResendRegistrationOtpMutation();
   const [currentStep, setCurrentStep] = useState(0);
   const [otpCode, setOtpCode] = useState("");
   const [otpError, setOtpError] = useState("");
   const [isOtpStep, setIsOtpStep] = useState(false);
-  const [pendingRegistration, setPendingRegistration] = useState<RegisterPayload | null>(null);
+  const [registrationId, setRegistrationId] = useState<string | null>(null);
+  const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+  const [failedOtpAttempts, setFailedOtpAttempts] = useState(0);
   const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -85,6 +98,30 @@ export function RegisterForm() {
     }
   }, [form, province]);
 
+  useEffect(() => {
+    if (!isOtpStep || otpExpiresInSeconds <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setOtpExpiresInSeconds((seconds) => Math.max(seconds - 1, 0));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [isOtpStep, otpExpiresInSeconds]);
+
+  useEffect(() => {
+    if (!isOtpStep || resendCooldownSeconds <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setResendCooldownSeconds((seconds) => Math.max(seconds - 1, 0));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [isOtpStep, resendCooldownSeconds]);
+
   async function goToNextStep() {
     const isValid = await form.trigger([...STEPS[currentStep].fields]);
 
@@ -94,43 +131,101 @@ export function RegisterForm() {
   }
 
   async function prepareOtpStep(values: RegisterFormValues) {
-    setPendingRegistration(buildRegisterPayload(values));
-    setOtpCode("");
-    setOtpError("");
-    setIsOtpStep(true);
+    try {
+      const response = await startRegistrationMutation.mutateAsync(buildRegisterPayload(values));
+      setRegistrationId(response.registrationId);
+      setOtpExpiresInSeconds(response.expiresInSeconds);
+      setResendCooldownSeconds(60);
+      setFailedOtpAttempts(0);
+      setOtpCode("");
+      setOtpError("");
+      setIsOtpStep(true);
+      pushToast({
+        title: "OTP sent",
+        description: response.message,
+        tone: "success",
+      });
+    } catch (error) {
+      showError(error, "Unable to register");
+    }
   }
 
   async function completeRegistration() {
-    if (!pendingRegistration) {
+    if (!registrationId) {
       setIsOtpStep(false);
       return;
     }
 
-    if (otpCode.trim() !== "1947") {
-      setOtpError("Invalid OTP.");
+    if (otpExpiresInSeconds <= 0) {
+      setOtpError("This OTP has expired. Please resend a new OTP.");
+      return;
+    }
+
+    if (otpCode.trim().length !== 4) {
+      setOtpError("Enter the 4-digit OTP.");
       return;
     }
 
     try {
-      const result = await mutation.mutateAsync(pendingRegistration);
-      const hasToken = Boolean(result.accessToken ?? result.access_token ?? result.token);
-
-      if (hasToken) {
-        pushToast({
-          title: "Account created",
-          description: "You can now sign in with your new credentials.",
-          tone: "success",
-        });
-      } else {
-        pushToast({
-          title: "Signup submitted",
-          description: result.message ?? "Your account is pending approval. You can sign in after approval.",
-          tone: "info",
-        });
-      }
+      const result = await verifyOtpMutation.mutateAsync({
+        registrationId,
+        otp: otpCode.trim(),
+      });
+      pushToast({
+        title: "Signup submitted",
+        description:
+          result.message ??
+          "Your Super Admin account is pending manual approval. You can sign in after approval.",
+        tone: "success",
+      });
       router.replace(APP_ROUTES.login);
     } catch (error) {
-      showError(error, "Unable to register");
+      const nextFailedAttempts = failedOtpAttempts + 1;
+      const attemptsRemaining = Math.max(MAX_OTP_ATTEMPTS - nextFailedAttempts, 0);
+
+      setFailedOtpAttempts(nextFailedAttempts);
+      setOtpCode("");
+
+      if (nextFailedAttempts >= MAX_OTP_ATTEMPTS) {
+        pushToast({
+          title: "OTP verification failed",
+          description: "Too many failed attempts. Please sign in or start registration again.",
+          tone: "error",
+        });
+        router.replace(APP_ROUTES.login);
+        return;
+      }
+
+      setOtpError(
+        `${getErrorMessage(error, "Invalid OTP.")} Try again. ${attemptsRemaining} ${
+          attemptsRemaining === 1 ? "attempt" : "attempts"
+        } remaining.`,
+      );
+      otpInputRefs.current[0]?.focus();
+    }
+  }
+
+  async function handleResendOtp() {
+    if (!registrationId || resendCooldownSeconds > 0) {
+      return;
+    }
+
+    try {
+      const response = await resendOtpMutation.mutateAsync({ registrationId });
+      setRegistrationId(response.registrationId);
+      setOtpExpiresInSeconds(response.expiresInSeconds);
+      setResendCooldownSeconds(60);
+      setFailedOtpAttempts(0);
+      setOtpCode("");
+      setOtpError("");
+      otpInputRefs.current[0]?.focus();
+      pushToast({
+        title: "OTP resent",
+        description: response.message,
+        tone: "success",
+      });
+    } catch (error) {
+      showError(error, "Unable to resend OTP");
     }
   }
 
@@ -139,6 +234,9 @@ export function RegisterForm() {
     ? "Enter the OTP to confirm this registration before we create the account."
     : "Register a secure console account for your operations team.";
   const otpDigits = Array.from({ length: 4 }, (_, index) => otpCode[index] ?? "");
+  const isOtpExpired = isOtpStep && otpExpiresInSeconds <= 0;
+  const isRegisterLoading = startRegistrationMutation.isPending;
+  const isOtpLoading = verifyOtpMutation.isPending || resendOtpMutation.isPending;
 
   function handleOtpChange(index: number, value: string) {
     const digit = value.replace(/\D/g, "").slice(-1);
@@ -208,6 +306,9 @@ export function RegisterForm() {
             <p className="text-sm leading-6 text-slate-600">
               Use the one-time password to continue with account creation.
             </p>
+            <p className={isOtpExpired ? "text-sm font-medium text-rose-600" : "text-sm font-medium text-slate-600"}>
+              {isOtpExpired ? "This OTP has expired." : `OTP expires in ${formatSeconds(otpExpiresInSeconds)}.`}
+            </p>
           </div>
 
           <FormField label="OTP" htmlFor="otp-0" error={otpError}>
@@ -226,11 +327,28 @@ export function RegisterForm() {
                   inputMode="numeric"
                   autoComplete={index === 0 ? "one-time-code" : "off"}
                   maxLength={1}
+                  disabled={isOtpLoading || isOtpExpired}
                   className="h-14 text-center text-xl font-semibold tracking-[0.2em]"
                 />
               ))}
             </div>
           </FormField>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+            <span>
+              {resendCooldownSeconds > 0
+                ? `Resend available in ${formatSeconds(resendCooldownSeconds)}.`
+                : "Did not receive the OTP?"}
+            </span>
+            <button
+              type="button"
+              onClick={handleResendOtp}
+              disabled={isOtpLoading || resendCooldownSeconds > 0}
+              className="font-semibold text-[var(--color-primary)] disabled:text-slate-400"
+            >
+              Resend OTP
+            </button>
+          </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
             <Button
@@ -239,13 +357,17 @@ export function RegisterForm() {
               onClick={() => {
                 setIsOtpStep(false);
                 setOtpError("");
+                setRegistrationId(null);
+                setOtpExpiresInSeconds(0);
+                setResendCooldownSeconds(0);
+                setFailedOtpAttempts(0);
               }}
-              disabled={mutation.isPending}
+              disabled={isOtpLoading}
               className="w-full sm:w-auto"
             >
               Back
             </Button>
-            <Button type="submit" loading={mutation.isPending} className="w-full sm:w-auto">
+            <Button type="submit" loading={verifyOtpMutation.isPending} disabled={isOtpExpired} className="w-full sm:w-auto">
               Verify OTP
             </Button>
           </div>
@@ -271,7 +393,7 @@ export function RegisterForm() {
               type="button"
               variant="secondary"
               onClick={() => setCurrentStep((step) => Math.max(step - 1, 0))}
-              disabled={currentStep === 0 || mutation.isPending}
+              disabled={currentStep === 0 || isRegisterLoading}
               className="w-full sm:w-auto"
             >
               Previous
@@ -281,7 +403,7 @@ export function RegisterForm() {
                 Next
               </Button>
             ) : (
-              <Button type="submit" loading={mutation.isPending} className="w-full sm:w-auto">
+              <Button type="submit" loading={isRegisterLoading} className="w-full sm:w-auto">
                 Create account
               </Button>
             )}
@@ -290,6 +412,17 @@ export function RegisterForm() {
       )}
     </AuthShell>
   );
+}
+
+function formatSeconds(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  if (minutes <= 0) {
+    return `${seconds}s`;
+  }
+
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
 function buildRegisterPayload(values: RegisterFormValues): RegisterPayload {
@@ -303,7 +436,7 @@ function buildRegisterPayload(values: RegisterFormValues): RegisterPayload {
     businessType: values.businessType,
     fullName: values.fullName,
     cnic: values.cnic.replace(/\D/g, ""),
-    phoneNumber: values.phoneNumber,
+    phoneNumber: stripPakPhoneNumber(values.phoneNumber),
     province: values.province,
     city: values.city,
     address: values.address,

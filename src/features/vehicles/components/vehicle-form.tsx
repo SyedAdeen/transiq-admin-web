@@ -268,24 +268,26 @@ export function VehicleForm({
   const makeOptions = getOptionsWithCurrent(vehicleBrandOptions, defaultValues?.make);
   const colorOptions = getOptionsWithCurrent(vehicleColorOptions, defaultValues?.color);
   const fuelCapacityUnit = watchedFuelType === "Electric" ? "kWh" : watchedFuelType === "CNG" ? "kg" : "ltr";
+  const defaultVehicleTypeId = defaultValues?.vehicleTypeId;
+  const defaultVehicleTypeName = defaultValues?.type;
   const vehicleTypeOptions = useMemo(() => {
     const options = vehicleTypesQuery.data ?? [];
 
-    if (!defaultValues?.vehicleTypeId || !defaultValues.type || options.some((vehicleType) => vehicleType.id === defaultValues.vehicleTypeId)) {
+    if (!defaultVehicleTypeId || !defaultVehicleTypeName || options.some((vehicleType) => vehicleType.id === defaultVehicleTypeId)) {
       return options;
     }
 
     return [
       {
-        id: defaultValues.vehicleTypeId,
+        id: defaultVehicleTypeId,
         tenantId: null,
-        name: defaultValues.type,
+        name: defaultVehicleTypeName,
         isDefault: false,
         isActive: true,
       },
       ...options,
     ];
-  }, [defaultValues?.type, defaultValues?.vehicleTypeId, vehicleTypesQuery.data]);
+  }, [defaultVehicleTypeId, defaultVehicleTypeName, vehicleTypesQuery.data]);
   const selectedVehicleType = vehicleTypeOptions.find((vehicleType) => vehicleType.id === watchedVehicleTypeId);
 
   useClearFieldErrorsOnChange(form);

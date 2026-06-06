@@ -87,7 +87,7 @@ export function BiltyForm({
   const userRole = useAuthStore((state) => state.user?.role);
   const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
   const [draggedGoodsRowIndex, setDraggedGoodsRowIndex] = useState<number | null>(null);
-  const [selectedVehicleTypeId, setSelectedVehicleTypeId] = useState("");
+  const [manualVehicleTypeId, setSelectedVehicleTypeId] = useState("");
   const form = useForm<BiltyFormValues>({
     resolver: zodResolver(biltySchema),
     defaultValues: getBiltyFormDefaults(defaultValues),
@@ -123,6 +123,19 @@ export function BiltyForm({
       (vehicleType) => vehicleTypeIdsWithVehicles.has(vehicleType.id) || legacyVehicleTypeNamesWithVehicles.has(vehicleType.name),
     );
   }, [allVehicleOptions, vehicleTypesQuery.data]);
+  const selectedVehicle = allVehicleOptions.find((vehicle) => vehicle.id === watchedVehicleId);
+  const inferredVehicleTypeId = useMemo(() => {
+    if (selectedVehicle?.vehicleTypeId) {
+      return selectedVehicle.vehicleTypeId;
+    }
+
+    if (selectedVehicle?.type) {
+      return availableVehicleTypes.find((vehicleType) => vehicleType.name === selectedVehicle.type)?.id ?? "";
+    }
+
+    return "";
+  }, [availableVehicleTypes, selectedVehicle]);
+  const selectedVehicleTypeId = inferredVehicleTypeId || manualVehicleTypeId;
   const selectedVehicleType = availableVehicleTypes.find((vehicleType) => vehicleType.id === selectedVehicleTypeId);
   const vehicleOptions = useMemo(
     () =>
@@ -140,7 +153,6 @@ export function BiltyForm({
     [allVehicleOptions, selectedVehicleType, selectedVehicleTypeId],
   );
   const selectedDriver = driverOptions.find((driver) => driver.id === watchedDriverId);
-  const selectedVehicle = allVehicleOptions.find((vehicle) => vehicle.id === watchedVehicleId);
   const selectedTransportType = normalizeTransportType(getVehicleTypeName(selectedVehicle ?? { type: "" }));
   const transportOptions = transportOptionsQuery.data;
   const canManageTerms = canManageTermsAndConditions(userRole);
@@ -172,27 +184,6 @@ export function BiltyForm({
   useEffect(() => {
     form.reset(getBiltyFormDefaults(defaultValues));
   }, [defaultValues, form]);
-
-  useEffect(() => {
-    if (!watchedVehicleId) {
-      return;
-    }
-
-    const vehicle = allVehicleOptions.find((option) => option.id === watchedVehicleId);
-
-    if (vehicle?.vehicleTypeId && selectedVehicleTypeId !== vehicle.vehicleTypeId) {
-      setSelectedVehicleTypeId(vehicle.vehicleTypeId);
-      return;
-    }
-
-    if (!vehicle?.vehicleTypeId && vehicle?.type) {
-      const matchingVehicleType = availableVehicleTypes.find((vehicleType) => vehicleType.name === vehicle.type);
-
-      if (matchingVehicleType && selectedVehicleTypeId !== matchingVehicleType.id) {
-        setSelectedVehicleTypeId(matchingVehicleType.id);
-      }
-    }
-  }, [allVehicleOptions, availableVehicleTypes, selectedVehicleTypeId, watchedVehicleId]);
 
   useEffect(() => {
     if (!watchedVehicleId || !selectedVehicleTypeId) {
