@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils/cn";
 
 const navigation = [
   { label: "Dashboard", href: APP_ROUTES.dashboard },
+  { label: "Staff", href: APP_ROUTES.staff, superadminOnly: true },
   { label: "Drivers", href: APP_ROUTES.drivers },
   { label: "Vehicles", href: APP_ROUTES.vehicles },
   { label: "Vehicle Types", href: APP_ROUTES.vehicleTypes },
@@ -43,6 +44,7 @@ export function AppShell({
   const router = useRouter();
   const queryClient = useQueryClient();
   const clearSession = useAuthStore((state) => state.clearSession);
+  const userRole = useAuthStore((state) => state.user?.role);
   const ChangePasswordMutation = useChangePasswordMutation();
   const { pushToast } = useToast();
   const showError = useToastError();
@@ -132,7 +134,7 @@ export function AppShell({
           </div>
 
           <nav className="mt-8 grid gap-2">
-            {navigation.map((item) => {
+            {navigation.filter((item) => !item.superadminOnly || userRole === "superadmin").map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link

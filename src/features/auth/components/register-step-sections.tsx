@@ -13,57 +13,7 @@ import {
   PROVINCE_OPTIONS,
 } from "@/features/auth/constants/register-options";
 import type { RegisterFormValues } from "@/features/auth/schemas/auth-schemas";
-import { formatCnic } from "@/lib/utils/format";
-
-function formatRegisterPhoneNumber(value?: string | null) {
-  const trimmedValue = (value ?? "").trim();
-
-  if (!trimmedValue) {
-    return "";
-  }
-
-  if (trimmedValue.startsWith("+")) {
-    const digits = trimmedValue.replace(/\D/g, "");
-
-    if (digits.startsWith("92")) {
-      return `+92${digits.slice(2, 12)}`;
-    }
-
-    return `+${digits.slice(0, 12)}`;
-  }
-
-  const digits = trimmedValue.replace(/\D/g, "");
-
-  if (!digits) {
-    return "";
-  }
-
-  if (digits.startsWith("92")) {
-    return `+92${digits.slice(2, 12)}`;
-  }
-
-  if (digits === "0") {
-    return digits;
-  }
-
-  if (digits === "3") {
-    return "03";
-  }
-
-  if (digits.startsWith("03")) {
-    return digits.slice(0, 11);
-  }
-
-  if (digits.startsWith("3")) {
-    return `0${digits}`.slice(0, 11);
-  }
-
-  if (digits.startsWith("0")) {
-    return `03${digits.slice(1)}`.slice(0, 11);
-  }
-
-  return `03${digits}`.slice(0, 11);
-}
+import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 
 export function AccountInfoForm({ form }: { form: UseFormReturn<RegisterFormValues> }) {
   return (
@@ -146,16 +96,16 @@ export function OwnerDetailsForm({ form }: { form: UseFormReturn<RegisterFormVal
         label="Phone number"
         htmlFor="phoneNumber"
         error={form.formState.errors.phoneNumber?.message}
-        hint="Use +92XXXXXXXXXX or 03XXXXXXXXX"
+        hint="Use 03XX XXXXXXX format"
       >
         <Input
           id="phoneNumber"
           inputMode="tel"
           maxLength={13}
-          placeholder="+923001234567"
+          placeholder="0300 1234567"
           {...form.register("phoneNumber", {
             onChange: (event) => {
-              form.setValue("phoneNumber", formatRegisterPhoneNumber(event.target.value), {
+              form.setValue("phoneNumber", formatPakPhoneNumber(event.target.value), {
                 shouldValidate: true,
                 shouldDirty: true,
               });

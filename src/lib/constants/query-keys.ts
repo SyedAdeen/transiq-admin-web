@@ -1,6 +1,7 @@
 export const queryKeys = {
   auth: {
     profile: ["auth", "profile"] as const,
+    staffInvitation: (token: string) => ["auth", "staff-invitation", token] as const,
   },
   dashboard: {
     overview: ["dashboard", "overview"] as const,
@@ -28,5 +29,9 @@ export const queryKeys = {
   },
   termsAndConditions: {
     all: ["terms-and-conditions"] as const,
+  },
+  staff: {
+    active: ["staff", "active"] as const,
+    invitations: ["staff", "invitations"] as const,
   },
 } as const;

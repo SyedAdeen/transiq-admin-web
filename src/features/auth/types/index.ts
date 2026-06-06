@@ -57,6 +57,35 @@ export type ChangePasswordPayload = {
   confirmPassword: string;
 };
 
+export type RegisterStartResponse = {
+  message: string;
+  registrationId: string;
+  expiresInSeconds: number;
+};
+
+export type RegisterVerifyOtpPayload = {
+  registrationId: string;
+  otp: string;
+};
+
+export type RegisterResendOtpPayload = {
+  registrationId: string;
+};
+
+export type StaffInvitationValidation = {
+  email: string;
+  fullName: string;
+  tenantName: string;
+  role: Extract<UserRole, "admin" | "operator">;
+  expiresAt: string;
+};
+
+export type AcceptStaffInvitationPayload = {
+  token: string;
+  password: string;
+  confirmPassword: string;
+};
+
 export type AuthResponse = {
   accessToken?: string;
   access_token?: string;

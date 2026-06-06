@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { driverSchema } from "@/features/drivers/schemas/driver-schema";
+import { stripPakPhoneNumber } from "@/lib/utils/format";
 
 export const loginSchema = z.object({
   username: z.string().trim().min(1, "Username is required."),
@@ -25,7 +26,7 @@ export const registerSchema = z
     phoneNumber: z
       .string()
       .trim()
-      .regex(/^(?:\+92\d{10}|03\d{9})$/, "Phone number must be in +92XXXXXXXXXX or 03XXXXXXXXX format."),
+      .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
     province: z.string().trim().min(1, "Province is required."),
     city: z.string().trim().min(1, "City is required."),
     address: z.string().trim().min(1, "Address is required."),
