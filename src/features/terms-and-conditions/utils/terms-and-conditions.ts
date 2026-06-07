@@ -1,7 +1,7 @@
 import type { UserRole } from "@/features/auth/types";
 
 export function canManageTermsAndConditions(role?: UserRole | null) {
-  return role === "superadmin" || role === "admin";
+  return role === "superadmin" || role === "admin" || role === "operator";
 }
 
 export function normalizeTermsClauses(clauses: string[] | string | null | undefined) {

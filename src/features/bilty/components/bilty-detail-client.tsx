@@ -1,9 +1,7 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
-import { useForm, useWatch } from "react-hook-form";
 
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
@@ -11,58 +9,27 @@ import { StatusBadge } from "@/components/feedback/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
-import { useToast } from "@/components/feedback/toast-provider";
 import { getBiltyPdf } from "@/features/bilty/api";
-import { useBiltyQuery, useUpdateBiltyStatusMutation } from "@/features/bilty/hooks";
+import { useBiltyQuery } from "@/features/bilty/hooks";
 import type { Bilty, BiltyGoods } from "@/features/bilty/types";
+import { WorkflowSection } from "@/features/workflow/components/workflow-section";
 import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
 import { RoutePreview } from "@/features/bilty/components/route-preview";
 import { useTermsAndConditionsQuery } from "@/features/terms-and-conditions/hooks";
 import { normalizeTermsClauses } from "@/features/terms-and-conditions/utils/terms-and-conditions";
-import {
-  biltyStatusSchema,
-  type BiltyStatusFormValues,
-} from "@/features/bilty/schemas/bilty-schema";
 import {
   formatBiltyCurrencyAmount,
   formatBiltyDateOnly,
 } from "@/features/bilty/utils/bilty-form";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatCnic, formatDate, formatPakPhoneNumber } from "@/lib/utils/format";
-import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-change";
 import { useToastError } from "@/hooks/use-toast-error";
-
-const statusOptions = ["CREATED", "IN_TRANSIT", "DELIVERED", "CANCELLED"];
 
 export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const biltyQuery = useBiltyQuery(biltyId);
   const termsQuery = useTermsAndConditionsQuery();
-  const statusMutation = useUpdateBiltyStatusMutation(biltyId);
-  const { pushToast } = useToast();
   const showError = useToastError();
   const [pdfLoading, setPdfLoading] = useState(false);
-  const form = useForm<BiltyStatusFormValues>({
-    resolver: zodResolver(biltyStatusSchema),
-    values: {
-      status: biltyQuery.data?.status ?? "pending",
-    },
-  });
-  useClearFieldErrorsOnChange(form);
-  const watchedStatus = useWatch({ control: form.control, name: "status" });
-
-  async function handleStatusUpdate(values: BiltyStatusFormValues) {
-    if (values.status === biltyQuery.data?.status) {
-      return;
-    }
-
-    try {
-      await statusMutation.mutateAsync(values);
-      pushToast({ title: "Status updated", tone: "success" });
-    } catch (error) {
-      showError(error, "Unable to update status");
-    }
-  }
 
   async function handlePrintPdf(biltyNumber?: string | null) {
     setPdfLoading(true);
@@ -108,7 +75,6 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const routeStops = (bilty.routes ?? []).filter((route) => route.destination && route.destination !== bilty.origin && route.destination !== bilty.destination);
   const departureTime = bilty.departureDateTime;
   const arrivalTime = bilty.arrivalDateTime;
-  const statusChanged = watchedStatus !== bilty.status;
 
   return (
     <div className="space-y-6">
@@ -141,37 +107,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
         }
       />
 
-      <Card>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-950">Status</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Keep movement visibility current for dispatch and delivery teams.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4 lg:min-w-[320px]">
-            <div>
-              <p className="text-sm font-semibold text-[var(--color-primary)]">Current status</p>
-              <div className="mt-3">
-                <StatusBadge status={bilty.status} />
-              </div>
-            </div>
-            <form className="space-y-4" onSubmit={form.handleSubmit(handleStatusUpdate)}>
-              <Select {...form.register("status")}>
-                {statusOptions.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </Select>
-              <p className="min-h-5 text-xs text-rose-600">{form.formState.errors.status?.message ?? " "}</p>
-              <Button type="submit" loading={statusMutation.isPending} disabled={!statusChanged}>
-                Update status
-              </Button>
-            </form>
-          </div>
-        </div>
-      </Card>
+      <WorkflowSection entityType="BILTY" entityId={bilty.id} status={bilty.workflowStatus ?? bilty.approvalStatus ?? bilty.status} />
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-[var(--color-border)] pb-5">
@@ -190,9 +126,8 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             items={[
               {
                 label: "Status",
-                value: <StatusBadge status={bilty.status} />,
+                value: <StatusBadge status={bilty.workflowStatus ?? bilty.approvalStatus ?? bilty.status} />,
               },
-              { label: "Issue Date & Time", value: formatDate(bilty.issueDateTime) },
               { label: "Bilty Number", value: bilty.biltyNumber ?? bilty.id },
               { label: "Date", value: formatBiltyDateOnly(bilty.date ?? bilty.createdAt) },
             ]}
@@ -246,8 +181,8 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             items={[
               { label: "Issued By", value: bilty.issuedBy ?? "N/A" },
               { label: "Prepared By", value: bilty.preparedBy ?? "N/A" },
-              { label: "Verified By", value: bilty.verifiedBy ?? "N/A" },
-              { label: "Approved By", value: bilty.approvedBy ?? "N/A" },
+              { label: "Verified By", value: bilty.verifiedBy ?? "Pending" },
+              { label: "Approved By", value: bilty.approvedBy ?? "Pending" },
             ]}
           />
           <TermsDisplay

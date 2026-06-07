@@ -6,11 +6,14 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
+import { StatusBadge } from "@/components/feedback/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable } from "@/components/tables/data-table";
 import { SearchInput } from "@/components/ui/search-input";
+import { useAuthStore } from "@/features/auth/store/auth-store";
 import { useDeleteDriverMutation, useDriversQuery } from "@/features/drivers/hooks";
 import type { Driver } from "@/features/drivers/types";
+import { formatActorName, getWorkflowAssignee } from "@/features/workflow/utils";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useToast } from "@/components/feedback/toast-provider";
 import { useToastError } from "@/hooks/use-toast-error";
@@ -19,16 +22,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 
-function formatDriverStatus(status?: Driver["status"]) {
-  if (!status) {
-    return "N/A";
-  }
-
-  return status.charAt(0).toUpperCase() + status.slice(1);
+function getWorkflowStatus(driver: Driver) {
+  return driver.workflowStatus ?? driver.approvalStatus ?? driver.status;
 }
 
 export function DriversPageClient() {
   const [search, setSearch] = useState("");
+  const userRole = useAuthStore((state) => state.user?.role);
   const driversQuery = useDriversQuery();
   const deleteMutation = useDeleteDriverMutation();
   const { confirm } = useConfirmDialog();
@@ -50,6 +50,9 @@ export function DriversPageClient() {
         driver.licenseNumber,
         driver.employeeCode,
         driver.status,
+        driver.workflowStatus,
+        driver.approvalStatus,
+        formatActorName(getWorkflowAssignee(driver)),
         ...(driver.approvedVehicleTypes ?? []),
       ]
         .join(" ")
@@ -127,12 +130,17 @@ export function DriversPageClient() {
           },
           {
             key: "status",
-            header: "Status",
+            header: "Workflow",
             render: (driver) => (
               <span title={driver.remarks || undefined}>
-                {formatDriverStatus(driver.status)}
+                <StatusBadge status={getWorkflowStatus(driver)} />
               </span>
             ),
+          },
+          {
+            key: "assignee",
+            header: "Assignee",
+            render: (driver) => formatActorName(getWorkflowAssignee(driver)),
           },
           {
             key: "actions",
@@ -145,14 +153,16 @@ export function DriversPageClient() {
                 <Link href={`/drivers/${driver.id}`} className="font-medium text-[var(--color-primary)]">
                   Edit
                 </Link>
-                <button
-                  type="button"
-                  className="font-medium text-rose-600"
-                  onClick={() => handleDelete(driver)}
-                  disabled={deleteMutation.isPending}
-                >
-                  Delete
-                </button>
+                {userRole !== "operator" ? (
+                  <button
+                    type="button"
+                    className="font-medium text-rose-600"
+                    onClick={() => handleDelete(driver)}
+                    disabled={deleteMutation.isPending}
+                  >
+                    Delete
+                  </button>
+                ) : null}
               </div>
             ),
           },

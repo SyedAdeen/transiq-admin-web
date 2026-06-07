@@ -1,5 +1,6 @@
 import type { Driver } from "@/features/drivers/types";
 import type { BiltyStatus } from "@/features/bilty/types";
+import type { WorkflowAssignmentSummary } from "@/features/workflow/types";
 
 export type VehicleBiltySummary = {
   id: string;
@@ -47,6 +48,13 @@ export type Vehicle = {
   fuelType?: "Petrol" | "Diesel" | "CNG" | "Electric" | null;
   fuelCapacity?: string | number | null;
   ready?: "yes" | "no" | null;
+  approvalStatus?: string | null;
+  workflowStatus?: string | null;
+  workflowAssignment?: WorkflowAssignmentSummary | null;
+  reviewer?: { id?: string; fullName?: string | null; email?: string | null } | null;
+  assignee?: { id?: string; fullName?: string | null; email?: string | null } | null;
+  rejectionRemarks?: string | null;
+  latestRejectionRemarks?: string | null;
   remarks?: string | null;
   taxPaidUpTo?: string | null;
   taxPaidLifetime?: boolean | null;

@@ -433,10 +433,16 @@ export function DriverForm({
   defaultValues,
   onSubmit,
   loading,
+  requestSection,
+  submitLabel = "Save driver",
+  submitDisabled,
 }: {
   defaultValues?: Partial<DriverFormValues>;
   onSubmit: (values: DriverFormValues) => Promise<void>;
   loading?: boolean;
+  requestSection?: React.ReactNode;
+  submitLabel?: string;
+  submitDisabled?: boolean;
 }) {
   const form = useForm<DriverFormValues>({
     resolver: zodResolver(driverSchema),
@@ -831,7 +837,8 @@ export function DriverForm({
           />
         </div>
       </div>
-      <SubmitButton loading={loading}>Save driver</SubmitButton>
+      {requestSection}
+      <SubmitButton loading={loading} disabled={submitDisabled}>{submitLabel}</SubmitButton>
     </form>
   );
 }

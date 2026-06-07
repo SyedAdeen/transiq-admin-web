@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { z } from "zod";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
+import { StatusBadge } from "@/components/feedback/status-badge";
 import { useToast } from "@/components/feedback/toast-provider";
 import { FormField } from "@/components/forms/form-field";
 import { PageHeader } from "@/components/layout/page-header";
@@ -22,6 +24,10 @@ import {
   useUpdateTermsAndConditionsMutation,
 } from "@/features/terms-and-conditions/hooks";
 import type { TermsAndConditions } from "@/features/terms-and-conditions/types";
+import { ReviewerRequestField } from "@/features/workflow/components/reviewer-request-fields";
+import { resubmitReview, submitReview } from "@/features/workflow/api";
+import { WorkflowSection } from "@/features/workflow/components/workflow-section";
+import { formatActorName, getWorkflowAssignee } from "@/features/workflow/utils";
 import {
   canManageTermsAndConditions,
   normalizeTermsClauses,
@@ -33,6 +39,7 @@ import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-c
 import { useToastError } from "@/hooks/use-toast-error";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatDate } from "@/lib/utils/format";
+import { queryKeys } from "@/lib/constants/query-keys";
 
 const termsFormSchema = z.object({
   title: z.string().trim().min(1, "Title is required."),
@@ -44,7 +51,9 @@ type TermsFormValues = z.infer<typeof termsFormSchema>;
 
 export function TermsAndConditionsPageClient() {
   const userRole = useAuthStore((state) => state.user?.role);
+  const queryClient = useQueryClient();
   const canManage = canManageTermsAndConditions(userRole);
+  const requiresReviewRequest = userRole === "admin" || userRole === "operator";
   const termsQuery = useTermsAndConditionsQuery();
   const createMutation = useCreateTermsAndConditionsMutation();
   const updateMutation = useUpdateTermsAndConditionsMutation();
@@ -54,6 +63,7 @@ export function TermsAndConditionsPageClient() {
   const showError = useToastError();
   const [editingTerms, setEditingTerms] = useState<TermsAndConditions | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [reviewerId, setReviewerId] = useState("");
 
   const sortedTerms = useMemo(
     () =>
@@ -69,11 +79,13 @@ export function TermsAndConditionsPageClient() {
 
   function openCreateEditor() {
     setEditingTerms(null);
+    setReviewerId("");
     setIsEditorOpen(true);
   }
 
   function openEditEditor(terms: TermsAndConditions) {
     setEditingTerms(terms);
+    setReviewerId("");
     setIsEditorOpen(true);
   }
 
@@ -98,6 +110,11 @@ export function TermsAndConditionsPageClient() {
   }
 
   async function handleSave(values: TermsFormValues) {
+    if (requiresReviewRequest && !reviewerId) {
+      pushToast({ title: "Select a reviewer before sending the request.", tone: "error" });
+      return;
+    }
+
     const payload = {
       title: values.title.trim(),
       clauses: parseTermsClausesInput(values.clausesText),
@@ -105,16 +122,30 @@ export function TermsAndConditionsPageClient() {
     };
 
     try {
+      const wasRejected = editingTerms?.workflowStatus === "REJECTED" || editingTerms?.approvalStatus === "REJECTED";
+      let savedTerms: TermsAndConditions;
+
       if (editingTerms) {
-        await updateMutation.mutateAsync({ id: editingTerms.id, payload });
-        pushToast({ title: "Terms updated", tone: "success" });
+        savedTerms = await updateMutation.mutateAsync({ id: editingTerms.id, payload });
       } else {
-        await createMutation.mutateAsync(payload);
-        pushToast({ title: "Terms created", tone: "success" });
+        savedTerms = await createMutation.mutateAsync(payload);
       }
 
+      if (requiresReviewRequest) {
+        if (wasRejected) {
+          await resubmitReview("terms-and-conditions", savedTerms.id, reviewerId);
+        } else {
+          await submitReview("terms-and-conditions", savedTerms.id, reviewerId);
+        }
+        queryClient.invalidateQueries({ queryKey: queryKeys.workflow.detail("TERMS_AND_CONDITIONS", savedTerms.id) });
+        queryClient.invalidateQueries({ queryKey: ["workflow", "my-reviews"] });
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      }
+
+      pushToast({ title: requiresReviewRequest ? "Terms request sent" : editingTerms ? "Terms updated" : "Terms created", tone: "success" });
       setIsEditorOpen(false);
       setEditingTerms(null);
+      setReviewerId("");
     } catch (error) {
       showError(error, editingTerms ? "Unable to update terms" : "Unable to create terms");
     }
@@ -161,14 +192,21 @@ export function TermsAndConditionsPageClient() {
       ) : (
         <div className="grid gap-4">
           {sortedTerms.map((terms) => (
-            <TermsCard
-              key={terms.id}
+            <div key={terms.id} className="space-y-4">
+              <TermsCard
               terms={terms}
               canManage={canManage}
+              canDelete={userRole !== "operator"}
               deleting={deleteMutation.isPending}
-              onEdit={() => openEditEditor(terms)}
-              onDelete={() => handleDelete(terms)}
-            />
+                onEdit={() => openEditEditor(terms)}
+                onDelete={() => handleDelete(terms)}
+              />
+              <WorkflowSection
+                entityType="TERMS_AND_CONDITIONS"
+                entityId={terms.id}
+                status={terms.workflowStatus ?? terms.approvalStatus ?? (terms.isActive ? "DRAFT" : "ARCHIVED")}
+              />
+            </div>
           ))}
         </div>
       )}
@@ -182,6 +220,13 @@ export function TermsAndConditionsPageClient() {
             setEditingTerms(null);
           }}
           onSubmit={handleSave}
+          requestSection={
+            requiresReviewRequest ? (
+              <ReviewerRequestField entityType="TERMS_AND_CONDITIONS" reviewerId={reviewerId} onReviewerChange={setReviewerId} />
+            ) : undefined
+          }
+          submitDisabled={requiresReviewRequest && !reviewerId}
+          submitLabel={requiresReviewRequest ? "Send Request" : "Save terms"}
         />
       ) : null}
     </div>
@@ -191,12 +236,14 @@ export function TermsAndConditionsPageClient() {
 function TermsCard({
   terms,
   canManage,
+  canDelete,
   deleting,
   onEdit,
   onDelete,
 }: {
   terms: TermsAndConditions;
   canManage: boolean;
+  canDelete: boolean;
   deleting: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -212,17 +259,31 @@ function TermsCard({
             <span className="rounded-full bg-[var(--color-surface-muted)] px-3 py-1 text-xs font-semibold text-slate-600">
               {terms.isActive ? "Active" : "Inactive"}
             </span>
+            <StatusBadge status={terms.workflowStatus ?? terms.approvalStatus ?? (terms.isActive ? "DRAFT" : "ARCHIVED")} />
           </div>
           <p className="mt-2 text-sm text-slate-500">Updated {formatDate(terms.updatedAt ?? terms.createdAt)}</p>
+          <p className="mt-1 text-sm text-slate-500">Assignee {formatActorName(getWorkflowAssignee(terms))}</p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+            {terms.version ? <span>Version {terms.version}</span> : null}
+            {terms.publishedAt ? <span>Published {formatDate(terms.publishedAt)}</span> : null}
+            {terms.supersededAt ? <span>Superseded {formatDate(terms.supersededAt)}</span> : null}
+          </div>
+          {terms.workflowStatus === "REJECTED" || terms.approvalStatus === "REJECTED" ? (
+            <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">
+              {terms.latestRejectionRemarks ?? terms.rejectionRemarks ?? "Rejected. Review remarks before resubmitting."}
+            </p>
+          ) : null}
         </div>
         {canManage ? (
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="secondary" onClick={onEdit}>
               Edit
             </Button>
-            <Button type="button" variant="danger" onClick={onDelete} disabled={deleting}>
-              Delete
-            </Button>
+            {canDelete ? (
+              <Button type="button" variant="danger" onClick={onDelete} disabled={deleting}>
+                Delete
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -239,11 +300,17 @@ function TermsEditorDialog({
   loading,
   onCancel,
   onSubmit,
+  requestSection,
+  submitDisabled,
+  submitLabel = "Save terms",
 }: {
   terms: TermsAndConditions | null;
   loading: boolean;
   onCancel: () => void;
   onSubmit: (values: TermsFormValues) => Promise<void>;
+  requestSection?: React.ReactNode;
+  submitDisabled?: boolean;
+  submitLabel?: string;
 }) {
   const form = useForm<TermsFormValues>({
     resolver: zodResolver(termsFormSchema),
@@ -279,13 +346,14 @@ function TermsEditorDialog({
               <span>Active</span>
             </label>
           </FormField>
+          {requestSection}
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
               Cancel
             </Button>
-            <Button type="submit" loading={loading}>
-              Save terms
+            <Button type="submit" loading={loading} disabled={submitDisabled}>
+              {submitLabel}
             </Button>
           </div>
         </form>

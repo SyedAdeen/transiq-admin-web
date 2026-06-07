@@ -30,6 +30,15 @@ export const queryKeys = {
   termsAndConditions: {
     all: ["terms-and-conditions"] as const,
   },
+  workflow: {
+    reviewers: (entityType?: string, stage?: string) => ["workflow", "reviewers", entityType ?? "ALL", stage ?? "ALL"] as const,
+    detail: (entityType: string, entityId: string) => ["workflow", entityType, entityId] as const,
+    myReviews: (filters?: Record<string, unknown>) => ["workflow", "my-reviews", filters ?? {}] as const,
+  },
+  notifications: {
+    all: (filters?: Record<string, unknown>) => ["notifications", filters ?? {}] as const,
+    unreadCount: ["notifications", "unread-count"] as const,
+  },
   staff: {
     active: ["staff", "active"] as const,
     invitations: ["staff", "invitations"] as const,

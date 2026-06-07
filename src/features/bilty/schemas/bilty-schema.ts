@@ -104,13 +104,9 @@ export const biltySchema = z.object({
     .trim()
     .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
   termsConditions: z.boolean(),
-  preparedBy: z.string().trim().min(1, "Prepared by is required."),
-  verifiedBy: z.string().trim().min(1, "Verified by is required."),
-  approvedBy: z.string().trim().min(1, "Approved by is required."),
   goodsRows: z.array(goodsRowSchema).min(1, "Add at least one goods row."),
   routeRows: z.array(routeRowSchema),
   currency: z.enum(currencyValues, { message: "Currency is required." }),
-  issueDateTime: z.string().trim().refine(isValidDateTimeInput, "Issue date & time is required."),
   issuedBy: z.string().trim().min(1, "Issued by is required."),
   departureDateTime: z.string().trim().refine(isValidDateTimeInput, "Departure date & time is required."),
   arrivalDateTime: z.string().trim().refine(isValidDateTimeInput, "Arrival date & time is required."),
@@ -160,18 +156,6 @@ export const biltySchema = z.object({
   cargoHeight: optionalPositiveNumber(),
   pickupVanIsCovered: z.boolean(),
 }).superRefine((values, context) => {
-  if (
-    isValidDateTimeInput(values.issueDateTime) &&
-    isValidDateTimeInput(values.departureDateTime) &&
-    new Date(values.departureDateTime).getTime() < new Date(values.issueDateTime).getTime()
-  ) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["departureDateTime"],
-      message: "Departure date & time cannot be earlier than issue date & time.",
-    });
-  }
-
   if (
     isValidDateTimeInput(values.departureDateTime) &&
     isValidDateTimeInput(values.arrivalDateTime) &&

@@ -243,10 +243,16 @@ export function VehicleForm({
   defaultValues,
   onSubmit,
   loading,
+  requestSection,
+  submitLabel = "Save vehicle",
+  submitDisabled,
 }: {
   defaultValues?: Partial<VehicleFormValues>;
   onSubmit: (values: VehicleFormValues) => Promise<void>;
   loading?: boolean;
+  requestSection?: React.ReactNode;
+  submitLabel?: string;
+  submitDisabled?: boolean;
 }) {
   const vehicleTypesQuery = useVehicleTypesQuery();
   const form = useForm<VehicleFormValues>({
@@ -548,7 +554,8 @@ export function VehicleForm({
           </FormField>
         </div>
       </div>
-      <SubmitButton loading={loading}>Save vehicle</SubmitButton>
+      {requestSection}
+      <SubmitButton loading={loading} disabled={submitDisabled}>{submitLabel}</SubmitButton>
     </form>
   );
 }

@@ -20,12 +20,19 @@ export const theme = {
 
 export const statusToneMap: Record<string, string> = {
   active: "success",
+  approved: "success",
+  archived: "warning",
   cancelled: "error",
   created: "warning",
   delivered: "success",
   delaynode: "success",
+  draft: "warning",
   inactive: "warning",
   in_transit: "info",
+  pending_approval: "warning",
+  pending_review: "warning",
+  pending_verification: "warning",
+  rejected: "error",
   suspended: "warning",
   terminated: "error",
 };
