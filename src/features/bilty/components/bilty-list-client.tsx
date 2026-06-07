@@ -12,6 +12,7 @@ import { DataTable } from "@/components/tables/data-table";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { useBiltiesQuery } from "@/features/bilty/hooks";
+import { formatActorName } from "@/features/workflow/utils";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
@@ -44,6 +45,10 @@ export function BiltyListClient() {
           bilty.origin,
           bilty.destination,
           bilty.status,
+          bilty.workflowStatus ?? "",
+          bilty.approvalStatus ?? "",
+          formatActorName(bilty.verifier),
+          formatActorName(bilty.approver),
         ]
           .join(" ")
           .toLowerCase()
@@ -107,7 +112,9 @@ export function BiltyListClient() {
           { key: "dispatch", header: "Dispatch from - Destination", render: (bilty) => <RouteText from={bilty.origin} to={bilty.destination} /> },
           { key: "driver", header: "Driver name", render: (bilty) => bilty.driver?.name ?? "N/A" },
           { key: "driverMobile", header: "Driver Mobile", render: (bilty) => formatPakPhoneNumber(bilty.driver?.phoneNumber) || "N/A" },
-          { key: "status", header: "Status", render: (bilty) => <StatusBadge status={bilty.status} /> },
+          { key: "status", header: "Workflow", render: (bilty) => <StatusBadge status={bilty.workflowStatus ?? bilty.approvalStatus ?? bilty.status} /> },
+          { key: "verifier", header: "Verifier", render: (bilty) => formatActorName(bilty.verifier) },
+          { key: "approver", header: "Approver", render: (bilty) => formatActorName(bilty.approver) },
           {
             key: "actions",
             header: "Actions",

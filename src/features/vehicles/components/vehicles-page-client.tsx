@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
+import { StatusBadge } from "@/components/feedback/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { DataTable } from "@/components/tables/data-table";
 import { SearchInput } from "@/components/ui/search-input";
@@ -15,8 +16,10 @@ import { useToastError } from "@/hooks/use-toast-error";
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { buttonVariants } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/utils/errors";
+import { formatActorName, getWorkflowAssignee } from "@/features/workflow/utils";
 
 import { AssignDriverDialog } from "@/features/vehicles/components/assign-driver-dialog";
+import { useAuthStore } from "@/features/auth/store/auth-store";
 import { useDeleteVehicleMutation, useVehiclesQuery } from "@/features/vehicles/hooks";
 import type { Vehicle, VehicleBiltySummary } from "@/features/vehicles/types";
 import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
@@ -40,12 +43,13 @@ function getLatestActiveBilty(vehicle: Vehicle) {
     .sort((first, second) => getBiltyTimestamp(second) - getBiltyTimestamp(first))[0];
 }
 
-function formatReadyStatus(ready?: Vehicle["ready"]) {
-  return ready === "yes" ? "Yes" : "No";
+function getWorkflowStatus(vehicle: Vehicle) {
+  return vehicle.workflowStatus ?? vehicle.approvalStatus ?? vehicle.ready;
 }
 
 export function VehiclesPageClient() {
   const [search, setSearch] = useState("");
+  const userRole = useAuthStore((state) => state.user?.role);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const vehiclesQuery = useVehiclesQuery();
   const deleteMutation = useDeleteVehicleMutation();
@@ -68,6 +72,9 @@ export function VehiclesPageClient() {
         vehicle.horsePowerCc ?? "",
         vehicle.fuelType ?? "",
         vehicle.ready ?? "",
+        vehicle.workflowStatus ?? "",
+        vehicle.approvalStatus ?? "",
+        formatActorName(getWorkflowAssignee(vehicle)),
         getLatestActiveBilty(vehicle)?.biltyNumber ?? "",
         vehicle.driver?.name ?? "",
       ]
@@ -164,12 +171,17 @@ export function VehiclesPageClient() {
           },
           {
             key: "status",
-            header: "Status",
+            header: "Workflow",
             render: (vehicle) => (
               <span title={vehicle.ready === "no" ? vehicle.remarks || undefined : undefined}>
-                {formatReadyStatus(vehicle.ready)}
+                <StatusBadge status={getWorkflowStatus(vehicle)} />
               </span>
             ),
+          },
+          {
+            key: "assignee",
+            header: "Assignee",
+            render: (vehicle) => formatActorName(getWorkflowAssignee(vehicle)),
           },
           {
             key: "actions",
@@ -186,14 +198,16 @@ export function VehiclesPageClient() {
                 >
                   Assign driver
                 </button> */}
-                <button
-                  type="button"
-                  className="font-medium text-rose-600"
-                  onClick={() => handleDelete(vehicle)}
-                  disabled={deleteMutation.isPending}
-                >
-                  Delete
-                </button>
+                {userRole !== "operator" ? (
+                  <button
+                    type="button"
+                    className="font-medium text-rose-600"
+                    onClick={() => handleDelete(vehicle)}
+                    disabled={deleteMutation.isPending}
+                  >
+                    Delete
+                  </button>
+                ) : null}
               </div>
             ),
           },

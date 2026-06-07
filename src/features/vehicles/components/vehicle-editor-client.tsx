@@ -1,13 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/feedback/toast-provider";
+import { useAuthStore } from "@/features/auth/store/auth-store";
 import { VehicleForm } from "@/features/vehicles/components/vehicle-form";
+import { ReviewerRequestField } from "@/features/workflow/components/reviewer-request-fields";
+import { WorkflowSection } from "@/features/workflow/components/workflow-section";
+import { resubmitReview, submitReview } from "@/features/workflow/api";
+import { formatActorName, getWorkflowAssignee, getWorkflowAssigneeId } from "@/features/workflow/utils";
 import {
   useCreateVehicleMutation,
   useUpdateVehicleMutation,
@@ -16,6 +23,7 @@ import {
 import type { VehicleFormValues } from "@/features/vehicles/schemas/vehicle-schema";
 import type { Vehicle, VehiclePayload } from "@/features/vehicles/types";
 import { APP_ROUTES } from "@/lib/constants/routes";
+import { queryKeys } from "@/lib/constants/query-keys";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { useToastError } from "@/hooks/use-toast-error";
 
@@ -94,25 +102,58 @@ function mapVehicleFormValuesToPayload(values: VehicleFormValues): VehiclePayloa
 
 export function VehicleEditorClient({ vehicleId }: { vehicleId?: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isEdit = Boolean(vehicleId);
+  const userRole = useAuthStore((state) => state.user?.role);
+  const requiresReviewRequest = userRole === "admin" || userRole === "operator";
+  const [reviewerId, setReviewerId] = useState("");
   const detailQuery = useVehicleQuery(vehicleId ?? "");
   const createMutation = useCreateVehicleMutation();
   const updateMutation = useUpdateVehicleMutation(vehicleId ?? "");
   const { pushToast } = useToast();
   const showError = useToastError();
+  const lockedReviewerId = getWorkflowAssigneeId(detailQuery.data);
+  const lockedReviewerName = formatActorName(getWorkflowAssignee(detailQuery.data));
+  const isPendingReview = detailQuery.data?.approvalStatus === "PENDING_REVIEW" || detailQuery.data?.workflowStatus === "PENDING_REVIEW";
+  const reviewerLocked = Boolean(isEdit && isPendingReview && lockedReviewerId);
+
+  useEffect(() => {
+    if (lockedReviewerId) {
+      setReviewerId(lockedReviewerId);
+    }
+  }, [lockedReviewerId]);
 
   async function handleSubmit(values: VehicleFormValues) {
     try {
-      const payload = mapVehicleFormValuesToPayload(values);
-
-      if (isEdit && vehicleId) {
-        await updateMutation.mutateAsync(payload);
-        pushToast({ title: "Vehicle updated", tone: "success" });
-      } else {
-        await createMutation.mutateAsync(payload);
-        pushToast({ title: "Vehicle created", tone: "success" });
+      if (requiresReviewRequest && !reviewerId) {
+        pushToast({ title: "Select a reviewer before sending the request.", tone: "error" });
+        return;
       }
 
+      const payload = mapVehicleFormValuesToPayload(values);
+      const wasRejected = detailQuery.data?.workflowStatus === "REJECTED" || detailQuery.data?.approvalStatus === "REJECTED";
+      let savedVehicleId = vehicleId;
+
+      if (isEdit && vehicleId) {
+        const vehicle = await updateMutation.mutateAsync(payload);
+        savedVehicleId = vehicle.id;
+      } else {
+        const vehicle = await createMutation.mutateAsync(payload);
+        savedVehicleId = vehicle.id;
+      }
+
+      if (requiresReviewRequest && savedVehicleId && !reviewerLocked) {
+        if (wasRejected) {
+          await resubmitReview("vehicles", savedVehicleId, reviewerId);
+        } else {
+          await submitReview("vehicles", savedVehicleId, reviewerId);
+        }
+        queryClient.invalidateQueries({ queryKey: queryKeys.workflow.detail("VEHICLE", savedVehicleId) });
+        queryClient.invalidateQueries({ queryKey: ["workflow", "my-reviews"] });
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      }
+
+      pushToast({ title: requiresReviewRequest ? "Vehicle request sent" : isEdit ? "Vehicle updated" : "Vehicle created", tone: "success" });
       router.push(APP_ROUTES.vehicles);
     } catch (error) {
       showError(error, isEdit ? "Unable to update vehicle" : "Unable to create vehicle");
@@ -134,11 +175,36 @@ export function VehicleEditorClient({ vehicleId }: { vehicleId?: string }) {
         title={isEdit ? "Edit vehicle" : "Create vehicle"}
         description="Use a consistent vehicle form for new records and existing fleet updates."
       />
+      {isEdit && detailQuery.data ? (
+        <WorkflowSection
+          entityType="VEHICLE"
+          entityId={detailQuery.data.id}
+          status={detailQuery.data.workflowStatus ?? detailQuery.data.approvalStatus ?? detailQuery.data.ready}
+        />
+      ) : null}
+      {detailQuery.data?.workflowStatus === "REJECTED" || detailQuery.data?.approvalStatus === "REJECTED" ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {detailQuery.data.latestRejectionRemarks ?? detailQuery.data.rejectionRemarks ?? "Rejected. Review remarks before resubmitting."}
+        </div>
+      ) : null}
       <Card>
         <VehicleForm
           defaultValues={mapVehicleToFormValues(detailQuery.data)}
           onSubmit={handleSubmit}
           loading={createMutation.isPending || updateMutation.isPending}
+          requestSection={
+            requiresReviewRequest ? (
+              <ReviewerRequestField
+                entityType="VEHICLE"
+                reviewerId={reviewerId}
+                onReviewerChange={setReviewerId}
+                locked={reviewerLocked}
+                lockedReviewerName={lockedReviewerName}
+              />
+            ) : undefined
+          }
+          submitLabel={requiresReviewRequest ? "Send Request" : "Save vehicle"}
+          submitDisabled={requiresReviewRequest && !reviewerId}
         />
       </Card>
     </div>

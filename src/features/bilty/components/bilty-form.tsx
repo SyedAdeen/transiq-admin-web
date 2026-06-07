@@ -46,6 +46,12 @@ import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 
 const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-4";
 
+type BiltyFormDefaultValues = Partial<BiltyFormValues> & {
+  preparedBy?: string | null;
+  verifiedBy?: string | null;
+  approvedBy?: string | null;
+};
+
 function mergeCurrentOption<T extends { id: string }>(options: T[] | undefined, currentOption: T | null | undefined, currentId?: string) {
   const availableOptions = options ?? [];
 
@@ -71,13 +77,17 @@ export function BiltyForm({
   onSubmit,
   loading,
   submitLabel = "Create bilty",
+  requestSection,
+  submitDisabled,
 }: {
-  defaultValues?: Partial<BiltyFormValues>;
+  defaultValues?: BiltyFormDefaultValues;
   currentDriver?: Driver | null;
   currentVehicle?: Vehicle | null;
   onSubmit: (values: BiltyFormValues, transportType?: NormalizedTransportType) => Promise<void>;
   loading?: boolean;
   submitLabel?: string;
+  requestSection?: React.ReactNode;
+  submitDisabled?: boolean;
 }) {
   const driversQuery = useDriversQuery();
   const vehiclesQuery = useVehiclesQuery();
@@ -85,6 +95,7 @@ export function BiltyForm({
   const transportOptionsQuery = useTransportDetailsOptionsQuery();
   const termsQuery = useTermsAndConditionsQuery();
   const userRole = useAuthStore((state) => state.user?.role);
+  const currentUser = useAuthStore((state) => state.user);
   const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
   const [draggedGoodsRowIndex, setDraggedGoodsRowIndex] = useState<number | null>(null);
   const [manualVehicleTypeId, setSelectedVehicleTypeId] = useState("");
@@ -812,37 +823,15 @@ export function BiltyForm({
 
       <div className="space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-slate-950">Approvals</h2>
+          <h2 className="text-base font-semibold text-slate-950">Workflow</h2>
         </div>
         <div className={formGridClassName}>
           <FormField label="Issued By" htmlFor="issuedBy" error={form.formState.errors.issuedBy?.message} required>
             <Input id="issuedBy" {...form.register("issuedBy")} />
           </FormField>
-          <FormField label="Prepared by" htmlFor="preparedBy" error={form.formState.errors.preparedBy?.message} required>
-            <Input id="preparedBy" {...form.register("preparedBy")} />
-          </FormField>
-          <FormField label="Verified by" htmlFor="verifiedBy" error={form.formState.errors.verifiedBy?.message} required>
-            <Input id="verifiedBy" {...form.register("verifiedBy")} />
-          </FormField>
-          <FormField label="Approved by" htmlFor="approvedBy" error={form.formState.errors.approvedBy?.message} required>
-            <Input id="approvedBy" {...form.register("approvedBy")} />
-          </FormField>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-950">Issue Details</h2>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <FormField
-            label="Issue Date & Time"
-            htmlFor="issueDateTime"
-            error={form.formState.errors.issueDateTime?.message}
-            required
-          >
-            <DateInput id="issueDateTime" type="datetime-local" {...form.register("issueDateTime")} />
-          </FormField>
+          <ReadOnlyWorkflowField label="Prepared by" value={defaultValues?.preparedBy ?? currentUser?.fullName ?? currentUser?.email ?? "Authenticated creator"} />
+          <ReadOnlyWorkflowField label="Verified by" value={defaultValues?.verifiedBy ?? "Pending"} />
+          <ReadOnlyWorkflowField label="Approved by" value={defaultValues?.approvedBy ?? "Pending"} />
         </div>
       </div>
 
@@ -897,10 +886,20 @@ export function BiltyForm({
         </FormField>
         </div>
 
-      <SubmitButton loading={loading} disabled={!termsQuery.isLoading && !activeTermClauses.length}>
+      {requestSection}
+      <SubmitButton loading={loading} disabled={submitDisabled || (!termsQuery.isLoading && !activeTermClauses.length)}>
         {submitLabel}
       </SubmitButton>
     </form>
+  );
+}
+
+function ReadOnlyWorkflowField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
+      <p className="mt-2 text-sm font-medium text-slate-900">{value}</p>
+    </div>
   );
 }
 

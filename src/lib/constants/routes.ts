@@ -4,6 +4,7 @@ export const APP_ROUTES = {
   register: "/register",
   setPassword: "/set-password",
   dashboard: "/dashboard",
+  myReviews: "/reviews",
   staff: "/staff",
   drivers: "/drivers",
   newDriver: "/drivers/new",

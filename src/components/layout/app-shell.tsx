@@ -13,6 +13,13 @@ import { Button } from "@/components/ui/button";
 import { useChangePasswordMutation } from "@/features/auth/hooks";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import {
+  useMarkAllNotificationsReadMutation,
+  useMarkNotificationReadMutation,
+  useNotificationUnreadCountQuery,
+  useNotificationsQuery,
+} from "@/features/workflow/hooks";
+import { getEntityHref } from "@/features/workflow/utils";
+import {
   ChangePasswordSchema,
   type ChangePasswordFormValues,
 } from "@/features/auth/schemas/auth-schemas";
@@ -22,9 +29,11 @@ import { useClearFieldErrorsOnChange } from "@/hooks/use-clear-field-errors-on-c
 import { APP_ROUTES } from "@/lib/constants/routes";
 import { clearStoredAuth } from "@/lib/utils/auth";
 import { cn } from "@/lib/utils/cn";
+import { formatDate, formatStatusLabel } from "@/lib/utils/format";
 
 const navigation = [
   { label: "Dashboard", href: APP_ROUTES.dashboard },
+  { label: "My Reviews", href: APP_ROUTES.myReviews, reviewerOnly: true },
   { label: "Staff", href: APP_ROUTES.staff, superadminOnly: true },
   { label: "Drivers", href: APP_ROUTES.drivers },
   { label: "Vehicles", href: APP_ROUTES.vehicles },
@@ -46,11 +55,17 @@ export function AppShell({
   const clearSession = useAuthStore((state) => state.clearSession);
   const userRole = useAuthStore((state) => state.user?.role);
   const ChangePasswordMutation = useChangePasswordMutation();
+  const notificationsQuery = useNotificationsQuery({ page: 1, limit: 8 });
+  const unreadCountQuery = useNotificationUnreadCountQuery();
+  const markNotificationReadMutation = useMarkNotificationReadMutation();
+  const markAllNotificationsReadMutation = useMarkAllNotificationsReadMutation();
   const { pushToast } = useToast();
   const showError = useToastError();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const notificationsRef = useRef<HTMLDivElement | null>(null);
   const ChangePasswordForm = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(ChangePasswordSchema),
     defaultValues: {
@@ -72,11 +87,15 @@ export function AppShell({
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
       }
+      if (notificationsRef.current && !notificationsRef.current.contains(event.target as Node)) {
+        setIsNotificationsOpen(false);
+      }
     }
 
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setIsMenuOpen(false);
+        setIsNotificationsOpen(false);
         setIsChangePasswordOpen(false);
       }
     }
@@ -121,6 +140,28 @@ export function AppShell({
     setIsChangePasswordOpen(true);
   }
 
+  async function openNotification(notification: { id: string; entityType?: string | null; entityId?: string | null; actionUrl?: string | null }) {
+    try {
+      await markNotificationReadMutation.mutateAsync(notification.id);
+    } catch {
+      // Keep navigation responsive even if read-state update fails.
+    }
+
+    if (notification.actionUrl) {
+      router.push(notification.actionUrl);
+      setIsNotificationsOpen(false);
+      return;
+    }
+
+    if (notification.entityType && notification.entityId) {
+      router.push(getEntityHref(notification.entityType, notification.entityId));
+      setIsNotificationsOpen(false);
+    }
+  }
+
+  const notifications = notificationsQuery.data?.items ?? [];
+  const unreadCount = unreadCountQuery.data ?? notificationsQuery.data?.unreadCount ?? 0;
+
   return (
     <div className="h-screen overflow-hidden bg-[var(--color-canvas)] text-[var(--color-foreground)]">
       <div className="mx-auto grid h-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-1">
@@ -134,7 +175,17 @@ export function AppShell({
           </div>
 
           <nav className="mt-8 grid gap-2">
-            {navigation.filter((item) => !item.superadminOnly || userRole === "superadmin").map((item) => {
+            {navigation.filter((item) => {
+              if (item.superadminOnly && userRole !== "superadmin") {
+                return false;
+              }
+
+              if (item.reviewerOnly && userRole !== "superadmin" && userRole !== "admin") {
+                return false;
+              }
+
+              return true;
+            }).map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
@@ -161,9 +212,81 @@ export function AppShell({
                 <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--color-primary)]">
                   Logistics Control
                 </p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {username ? `Signed in as ${username}` : "Authenticated user session"}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                  <span>{username ? `Signed in as ${username}` : "Authenticated user session"}</span>
+                  {userRole ? (
+                    <span className="rounded-full bg-[var(--color-surface-muted)] px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                      {formatStatusLabel(userRole)}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+              <div ref={notificationsRef} className="relative">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="relative w-11 px-0"
+                  aria-label="Open notifications"
+                  aria-expanded={isNotificationsOpen}
+                  onClick={() => setIsNotificationsOpen((value) => !value)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                  {unreadCount ? (
+                    <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-xs font-bold text-white">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  ) : null}
+                </Button>
+                {isNotificationsOpen ? (
+                  <div className="absolute right-0 top-[calc(100%+0.75rem)] z-30 w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-[var(--color-border)] bg-white p-3 shadow-xl">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="text-sm font-semibold text-slate-950">Notifications</h2>
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-[var(--color-primary)] disabled:text-slate-400"
+                        disabled={!unreadCount || markAllNotificationsReadMutation.isPending}
+                        onClick={() => markAllNotificationsReadMutation.mutate()}
+                      >
+                        Mark all read
+                      </button>
+                    </div>
+                    <div className="mt-3 grid max-h-96 gap-2 overflow-y-auto">
+                      {notifications.length ? notifications.map((notification) => {
+                        const isUnread = !(notification.read ?? notification.isRead);
+                        return (
+                          <button
+                            key={notification.id}
+                            type="button"
+                            className={cn(
+                              "rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--color-surface-muted)]",
+                              isUnread ? "bg-sky-50" : "bg-white",
+                            )}
+                            onClick={() => openNotification(notification)}
+                          >
+                            <span className="block text-sm font-semibold text-slate-900">{notification.title ?? notification.type ?? "Notification"}</span>
+                            {notification.message ? <span className="mt-1 block text-xs leading-5 text-slate-600">{notification.message}</span> : null}
+                            <span className="mt-1 block text-xs text-slate-400">{formatDate(notification.createdAt)}</span>
+                          </button>
+                        );
+                      }) : (
+                        <p className="px-3 py-4 text-sm text-slate-500">No notifications.</p>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
               </div>
               <div ref={menuRef} className="relative">
                 <Button
@@ -207,6 +330,7 @@ export function AppShell({
                     </button>
                   </div>
                 ) : null}
+              </div>
               </div>
             </div>
           </header>

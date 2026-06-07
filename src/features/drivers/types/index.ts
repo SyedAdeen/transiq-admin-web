@@ -1,3 +1,5 @@
+import type { WorkflowAssignmentSummary } from "@/features/workflow/types";
+
 export type DriverGender = "MALE" | "FEMALE" | "OTHER";
 
 export type DriverRelationType = "S_O" | "W_O" | "D_O";
@@ -58,6 +60,13 @@ export type Driver = {
   companyCode?: string | null;
   employeeCode?: string | null;
   status?: DriverStatus;
+  approvalStatus?: string | null;
+  workflowStatus?: string | null;
+  workflowAssignment?: WorkflowAssignmentSummary | null;
+  reviewer?: { id?: string; fullName?: string | null; email?: string | null } | null;
+  assignee?: { id?: string; fullName?: string | null; email?: string | null } | null;
+  rejectionRemarks?: string | null;
+  latestRejectionRemarks?: string | null;
   remarks?: string | null;
   createdAt?: string;
   updatedAt?: string;

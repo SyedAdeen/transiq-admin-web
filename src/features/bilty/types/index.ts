@@ -168,6 +168,10 @@ export type Bilty = {
   departureDateTime?: string;
   arrivalDateTime?: string;
   status: BiltyStatus;
+  approvalStatus?: string | null;
+  workflowStatus?: string | null;
+  verifier?: { id?: string; fullName?: string | null; email?: string | null } | null;
+  approver?: { id?: string; fullName?: string | null; email?: string | null } | null;
   vehicle?: Vehicle | null;
   driver?: Driver | null;
   containerDetail?: ContainerTransportDetail | null;
@@ -209,7 +213,6 @@ export type CreateBiltyPayload = {
   origin: string;
   destination: string;
   route?: string;
-  status: BiltyStatus;
   senderName: string;
   senderAddress: string;
   senderContactPerson: string;
@@ -219,13 +222,9 @@ export type CreateBiltyPayload = {
   receiverContactPerson: string;
   receiverPhoneNumber: string;
   termsConditions: boolean;
-  preparedBy: string;
-  verifiedBy: string;
-  approvedBy: string;
   serialNumber?: string;
   goods?: BiltyGoods[];
   routes?: BiltyRoute[];
-  issueDateTime: string;
   issuedBy: string;
   departureDateTime: string;
   arrivalDateTime: string;

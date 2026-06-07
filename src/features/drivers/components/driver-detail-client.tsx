@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { useDriverQuery } from "@/features/drivers/hooks";
+import { WorkflowSection } from "@/features/workflow/components/workflow-section";
 import { getErrorMessage } from "@/lib/utils/errors";
 import { formatCnic, formatDate, formatPakPhoneNumber, formatStatusLabel } from "@/lib/utils/format";
 
@@ -114,6 +115,13 @@ export function DriverDetailClient({ driverId }: { driverId: string }) {
           </Link>
         </div>
       </div>
+
+      <WorkflowSection entityType="DRIVER" entityId={driver.id} status={driver.workflowStatus ?? driver.approvalStatus ?? driver.status} />
+      {driver.workflowStatus === "REJECTED" || driver.approvalStatus === "REJECTED" ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {driver.latestRejectionRemarks ?? driver.rejectionRemarks ?? "Rejected. Review remarks before resubmitting."}
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <DriverImageCard label="ID Card Front" src={driver.idCardFrontImage} />
