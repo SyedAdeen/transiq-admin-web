@@ -10,6 +10,7 @@ import {
   getBilty,
   getNextBiltyNumber,
   getTransportDetailsOptions,
+  updateBilty,
   updateBiltyStatus,
 } from "@/features/bilty/api";
 import type { CreateBiltyPayload, UpdateBiltyStatusPayload } from "@/features/bilty/types";
@@ -37,6 +38,19 @@ export function useCreateBiltyMutation() {
     mutationFn: (payload: CreateBiltyPayload) => createBilty(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.bilty.all });
+    },
+  });
+}
+
+export function useUpdateBiltyMutation(id: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: CreateBiltyPayload) => updateBilty(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.bilty.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bilty.detail(id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflow.detail("BILTY", id) });
     },
   });
 }

@@ -107,7 +107,7 @@ export const biltySchema = z.object({
   goodsRows: z.array(goodsRowSchema).min(1, "Add at least one goods row."),
   routeRows: z.array(routeRowSchema),
   currency: z.enum(currencyValues, { message: "Currency is required." }),
-  issuedBy: z.string().trim().min(1, "Issued by is required."),
+  issuedBy: z.string().trim(),
   departureDateTime: z.string().trim().refine(isValidDateTimeInput, "Departure date & time is required."),
   arrivalDateTime: z.string().trim().refine(isValidDateTimeInput, "Arrival date & time is required."),
   containerTypeId: z.string().trim(),

@@ -25,13 +25,27 @@ function ReviewerSelect({
   currentLabel?: string;
 }) {
   const reviewersQuery = useReviewersQuery(entityType, stage);
-  const reviewers = reviewersQuery.data ?? [];
+  const reviewers = (reviewersQuery.data ?? []).filter((reviewer) => {
+    if (entityType !== "BILTY") {
+      return true;
+    }
+
+    const role = reviewer.role.toLowerCase();
+    return stage === "VERIFY" ? role === "admin" || role === "superadmin" : role === "superadmin";
+  });
   const hasCurrentReviewer = value && reviewers.some((reviewer) => reviewer.id === value);
+  const placeholder = reviewersQuery.isLoading
+    ? "Loading reviewers..."
+    : reviewersQuery.isError
+      ? "Unable to load reviewers"
+      : reviewers.length
+        ? `Select ${label.toLowerCase()}`
+        : `No ${label.toLowerCase()} available`;
 
   return (
     <FormField label={label} htmlFor={id} required>
       <Select id={id} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled || reviewersQuery.isLoading}>
-        <option value="">{reviewersQuery.isLoading ? "Loading reviewers..." : `Select ${label.toLowerCase()}`}</option>
+        <option value="">{placeholder}</option>
         {value && !hasCurrentReviewer ? <option value={value}>{currentLabel ?? "Current reviewer"}</option> : null}
         {reviewers.map((reviewer) => (
           <option key={reviewer.id} value={reviewer.id}>
@@ -80,23 +94,26 @@ export function ReviewerRequestField({
 }
 
 export function BiltyRequestFields({
-  verifierId,
-  approverId,
-  onVerifierChange,
-  onApproverChange,
+  mode,
+  reviewerId,
+  onReviewerChange,
 }: {
-  verifierId: string;
-  approverId: string;
-  onVerifierChange: (value: string) => void;
-  onApproverChange: (value: string) => void;
+  mode: "VERIFY" | "APPROVE";
+  reviewerId: string;
+  onReviewerChange: (value: string) => void;
 }) {
+  const isVerify = mode === "VERIFY";
+  const label = isVerify ? "Verifier" : "Approver";
+  const stage = isVerify ? "VERIFY" : "APPROVE";
+
   return (
     <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
       <h2 className="text-base font-semibold text-slate-950">Send Request</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-600">Select the verifier and final approver before saving this bilty for review.</p>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <ReviewerSelect id="biltyVerifierId" label="Verifier" entityType="BILTY" stage="VERIFY" value={verifierId} onChange={onVerifierChange} />
-        <ReviewerSelect id="biltyApproverId" label="Approver" entityType="BILTY" stage="APPROVE" value={approverId} onChange={onApproverChange} />
+      <p className="mt-2 text-sm leading-6 text-slate-600">
+        {isVerify ? "Select one verifier before sending this bilty for verification." : "Select one approver before requesting approval for this bilty."}
+      </p>
+      <div className="mt-4 max-w-md">
+        <ReviewerSelect id={`bilty${label}Id`} label={label} entityType="BILTY" stage={stage} value={reviewerId} onChange={onReviewerChange} />
       </div>
     </div>
   );

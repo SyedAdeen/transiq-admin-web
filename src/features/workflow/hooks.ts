@@ -23,11 +23,15 @@ import {
   verifyBilty,
 } from "@/features/workflow/api";
 import type {
+  BiltyVerifyPayload,
+  BiltyWorkflowMutationResponse,
+  BiltyWorkflowSubmitPayload,
   MyReviewsFilters,
   NotificationsFilters,
   ReviewEntityType,
   ReviewStage,
 } from "@/features/workflow/types";
+import type { Bilty } from "@/features/bilty/types";
 import { resourceByEntityType } from "@/features/workflow/utils";
 import { queryKeys } from "@/lib/constants/query-keys";
 
@@ -66,7 +70,17 @@ function entityDetailKey(entityType: ReviewEntityType, entityId: string) {
 function useWorkflowInvalidation(entityType: ReviewEntityType, entityId: string) {
   const queryClient = useQueryClient();
 
-  return () => {
+  return (data?: unknown) => {
+    const biltyWorkflowData = data as Partial<BiltyWorkflowMutationResponse<Bilty>> | undefined;
+
+    if (entityType === "BILTY" && biltyWorkflowData?.bilty) {
+      queryClient.setQueryData(queryKeys.bilty.detail(entityId), biltyWorkflowData.bilty);
+    }
+
+    if (biltyWorkflowData?.workflow) {
+      queryClient.setQueryData(queryKeys.workflow.detail(entityType, entityId), biltyWorkflowData.workflow);
+    }
+
     queryClient.invalidateQueries({ queryKey: entityListKey(entityType) });
     queryClient.invalidateQueries({ queryKey: entityDetailKey(entityType, entityId) });
     queryClient.invalidateQueries({ queryKey: queryKeys.workflow.detail(entityType, entityId) });
@@ -153,15 +167,15 @@ export function useBiltyWorkflowMutation(entityId: string) {
 
   return {
     submit: useMutation({
-      mutationFn: (payload: { verifierId: string; approverId: string }) => submitBilty(entityId, payload),
+      mutationFn: (payload: BiltyWorkflowSubmitPayload) => submitBilty(entityId, payload),
       onSuccess: invalidate,
     }),
     resubmit: useMutation({
-      mutationFn: (payload: { verifierId: string; approverId: string }) => resubmitBilty(entityId, payload),
+      mutationFn: (payload: BiltyWorkflowSubmitPayload) => resubmitBilty(entityId, payload),
       onSuccess: invalidate,
     }),
     verify: useMutation({
-      mutationFn: (remarks?: string) => verifyBilty(entityId, remarks),
+      mutationFn: (payload: BiltyVerifyPayload) => verifyBilty(entityId, payload),
       onSuccess: invalidate,
     }),
     approve: useMutation({

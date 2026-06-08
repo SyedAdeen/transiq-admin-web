@@ -569,7 +569,7 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
     termsConditions: values.termsConditions,
     serialNumber: firstSerialNumber || undefined,
     goods,
-    issuedBy: values.issuedBy.trim(),
+    issuedBy: values.issuedBy.trim() || undefined,
     departureDateTime,
     arrivalDateTime,
   };

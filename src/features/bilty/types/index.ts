@@ -1,5 +1,6 @@
 import type { Driver } from "@/features/drivers/types";
 import type { Vehicle } from "@/features/vehicles/types";
+import type { WorkflowActor, WorkflowAssignmentSummary } from "@/features/workflow/types";
 
 export type BiltyStatus = "CREATED" | "IN_TRANSIT" | "DELIVERED" | "CANCELLED" | string;
 export type BiltyCurrency = "PKR" | "USD" | "EUR";
@@ -150,9 +151,9 @@ export type Bilty = {
   receiverContactPerson?: string | null;
   receiverPhoneNumber?: string;
   termsConditions?: boolean | null;
-  preparedBy?: string | null;
-  verifiedBy?: string | null;
-  approvedBy?: string | null;
+  preparedBy?: WorkflowActor | string | null;
+  verifiedBy?: WorkflowActor | string | null;
+  approvedBy?: WorkflowActor | string | null;
   goods?: BiltyGoods[];
   serialNumber?: string;
   particular?: string;
@@ -170,8 +171,11 @@ export type Bilty = {
   status: BiltyStatus;
   approvalStatus?: string | null;
   workflowStatus?: string | null;
-  verifier?: { id?: string; fullName?: string | null; email?: string | null } | null;
-  approver?: { id?: string; fullName?: string | null; email?: string | null } | null;
+  workflowAssignment?: WorkflowAssignmentSummary | null;
+  latestRejectionRemarks?: string | null;
+  rejectionRemarks?: string | null;
+  verifier?: WorkflowActor | null;
+  approver?: WorkflowActor | null;
   vehicle?: Vehicle | null;
   driver?: Driver | null;
   containerDetail?: ContainerTransportDetail | null;
@@ -225,7 +229,7 @@ export type CreateBiltyPayload = {
   serialNumber?: string;
   goods?: BiltyGoods[];
   routes?: BiltyRoute[];
-  issuedBy: string;
+  issuedBy?: string;
   departureDateTime: string;
   arrivalDateTime: string;
   transportDetails?: BiltyTransportDetailsPayload;

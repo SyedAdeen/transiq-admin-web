@@ -13,6 +13,7 @@ import { getBiltyPdf } from "@/features/bilty/api";
 import { useBiltyQuery } from "@/features/bilty/hooks";
 import type { Bilty, BiltyGoods } from "@/features/bilty/types";
 import { WorkflowSection } from "@/features/workflow/components/workflow-section";
+import { formatActorName } from "@/features/workflow/utils";
 import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
 import { RoutePreview } from "@/features/bilty/components/route-preview";
 import { useTermsAndConditionsQuery } from "@/features/terms-and-conditions/hooks";
@@ -109,6 +110,13 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
 
       <WorkflowSection entityType="BILTY" entityId={bilty.id} status={bilty.workflowStatus ?? bilty.approvalStatus ?? bilty.status} />
 
+      {bilty.latestRejectionRemarks ?? bilty.rejectionRemarks ? (
+        <Card>
+          <h2 className="text-base font-semibold text-slate-950">Rejection remarks</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-700">{bilty.latestRejectionRemarks ?? bilty.rejectionRemarks}</p>
+        </Card>
+      ) : null}
+
       <Card>
         <div className="flex flex-col gap-3 border-b border-[var(--color-border)] pb-5">
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
@@ -180,9 +188,9 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             title="Approvals"
             items={[
               { label: "Issued By", value: bilty.issuedBy ?? "N/A" },
-              { label: "Prepared By", value: bilty.preparedBy ?? "N/A" },
-              { label: "Verified By", value: bilty.verifiedBy ?? "Pending" },
-              { label: "Approved By", value: bilty.approvedBy ?? "Pending" },
+              { label: "Prepared By", value: getPreparedByDisplay(bilty) },
+              { label: "Verified By", value: getVerifiedByDisplay(bilty) },
+              { label: "Approved By", value: getApprovedByDisplay(bilty) },
             ]}
           />
           <TermsDisplay
@@ -193,6 +201,30 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
       </Card>
     </div>
   );
+}
+
+function getWorkflowStatus(bilty: Bilty) {
+  return bilty.workflowStatus ?? bilty.approvalStatus ?? bilty.status;
+}
+
+function getPreparedByDisplay(bilty: Bilty) {
+  return formatActorName(bilty.preparedBy);
+}
+
+function getVerifiedByDisplay(bilty: Bilty) {
+  if (bilty.verifiedBy) {
+    return formatActorName(bilty.verifiedBy);
+  }
+
+  return getWorkflowStatus(bilty) === "PENDING_VERIFICATION" ? "Pending" : "Not required";
+}
+
+function getApprovedByDisplay(bilty: Bilty) {
+  if (bilty.approvedBy) {
+    return formatActorName(bilty.approvedBy);
+  }
+
+  return "Pending";
 }
 
 function getTransportDetailSection(bilty: Bilty) {
