@@ -12,8 +12,12 @@ import type {
   Reviewer,
   ReviewEntityType,
   ReviewStage,
+  BiltyVerifyPayload,
+  BiltyWorkflowMutationResponse,
+  BiltyWorkflowSubmitPayload,
   WorkflowDetail,
 } from "@/features/workflow/types";
+import type { Bilty } from "@/features/bilty/types";
 
 function cleanParams(params: Record<string, unknown>) {
   return Object.fromEntries(
@@ -72,34 +76,38 @@ export async function archiveReview(resource: string, id: string) {
   return unwrapApiData<unknown>(response.data);
 }
 
-export async function submitBilty(id: string, payload: { verifierId: string; approverId: string }) {
+export async function submitBilty(id: string, payload: BiltyWorkflowSubmitPayload) {
   const response = await apiClient.post(`/bilty/${id}/submit`, payload);
-  return unwrapApiData<unknown>(response.data);
+  return unwrapApiData<BiltyWorkflowMutationResponse<Bilty>>(response.data);
 }
 
-export async function resubmitBilty(id: string, payload: { verifierId: string; approverId: string }) {
+export async function resubmitBilty(id: string, payload: BiltyWorkflowSubmitPayload) {
   const response = await apiClient.post(`/bilty/${id}/resubmit`, payload);
-  return unwrapApiData<unknown>(response.data);
+  return unwrapApiData<BiltyWorkflowMutationResponse<Bilty>>(response.data);
 }
 
-export async function verifyBilty(id: string, remarks?: string) {
-  const response = await apiClient.post(`/bilty/${id}/verify`, remarks?.trim() ? { remarks: remarks.trim() } : {});
-  return unwrapApiData<unknown>(response.data);
+export async function verifyBilty(id: string, payload: BiltyVerifyPayload) {
+  const body = {
+    approverId: payload.approverId,
+    ...(payload.remarks?.trim() ? { remarks: payload.remarks.trim() } : {}),
+  };
+  const response = await apiClient.post(`/bilty/${id}/verify`, body);
+  return unwrapApiData<BiltyWorkflowMutationResponse<Bilty>>(response.data);
 }
 
 export async function approveBilty(id: string, remarks?: string) {
   const response = await apiClient.post(`/bilty/${id}/approve`, remarks?.trim() ? { remarks: remarks.trim() } : {});
-  return unwrapApiData<unknown>(response.data);
+  return unwrapApiData<BiltyWorkflowMutationResponse<Bilty>>(response.data);
 }
 
 export async function rejectBilty(id: string, remarks: string) {
   const response = await apiClient.post(`/bilty/${id}/reject`, { remarks: remarks.trim() });
-  return unwrapApiData<unknown>(response.data);
+  return unwrapApiData<BiltyWorkflowMutationResponse<Bilty>>(response.data);
 }
 
 export async function cancelBilty(id: string, reason: string) {
   const response = await apiClient.post(`/bilty/${id}/cancel`, { reason: reason.trim() });
-  return unwrapApiData<unknown>(response.data);
+  return unwrapApiData<BiltyWorkflowMutationResponse<Bilty>>(response.data);
 }
 
 export async function getNotifications(filters: NotificationsFilters) {

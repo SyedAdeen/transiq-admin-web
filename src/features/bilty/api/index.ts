@@ -27,6 +27,11 @@ export async function createBilty(payload: CreateBiltyPayload) {
   return unwrapApiData<Bilty>(response.data);
 }
 
+export async function updateBilty(id: string, payload: CreateBiltyPayload) {
+  const response = await apiClient.patch(`/bilty/${id}`, payload);
+  return unwrapApiData<Bilty>(response.data);
+}
+
 export async function getNextBiltyNumber() {
   const response = await apiClient.get("/bilty/next-number");
   return unwrapApiData<BiltyNextNumber>(response.data);

@@ -66,6 +66,7 @@ export type WorkflowActions = Partial<
     | "cancel"
     | "canEdit"
     | "canSubmit"
+    | "canVerifyAndRequestApproval"
     | "canVerify"
     | "canApprove"
     | "canReject"
@@ -74,12 +75,29 @@ export type WorkflowActions = Partial<
     | "canCancel",
     boolean
   >
->;
+> & {
+  submitMode?: "VERIFY" | "APPROVE" | null;
+};
 
 export type WorkflowDetail = {
+  currentStage?: ReviewStage | string | null;
   currentTask?: WorkflowTask | null;
   timeline?: WorkflowTimelineItem[];
   actions?: WorkflowActions | string[];
+};
+
+export type BiltyWorkflowSubmitPayload =
+  | { verifierId: string; approverId?: never }
+  | { approverId: string; verifierId?: never };
+
+export type BiltyVerifyPayload = {
+  approverId: string;
+  remarks?: string;
+};
+
+export type BiltyWorkflowMutationResponse<TBilty = unknown> = {
+  bilty: TBilty;
+  workflow: WorkflowDetail;
 };
 
 export type MyReviewItem = {

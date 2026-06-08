@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFieldArray, useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
 import { DateInput } from "@/components/forms/date-input";
@@ -47,9 +47,9 @@ import { formatCnic, formatPakPhoneNumber } from "@/lib/utils/format";
 const formGridClassName = "grid gap-4 md:grid-cols-2 lg:grid-cols-4";
 
 type BiltyFormDefaultValues = Partial<BiltyFormValues> & {
-  preparedBy?: string | null;
-  verifiedBy?: string | null;
-  approvedBy?: string | null;
+  preparedBy?: ReactNode;
+  verifiedBy?: ReactNode;
+  approvedBy?: ReactNode;
 };
 
 function mergeCurrentOption<T extends { id: string }>(options: T[] | undefined, currentOption: T | null | undefined, currentId?: string) {
@@ -826,7 +826,7 @@ export function BiltyForm({
           <h2 className="text-base font-semibold text-slate-950">Workflow</h2>
         </div>
         <div className={formGridClassName}>
-          <FormField label="Issued By" htmlFor="issuedBy" error={form.formState.errors.issuedBy?.message} required>
+          <FormField label="Issued By" htmlFor="issuedBy" error={form.formState.errors.issuedBy?.message}>
             <Input id="issuedBy" {...form.register("issuedBy")} />
           </FormField>
           <ReadOnlyWorkflowField label="Prepared by" value={defaultValues?.preparedBy ?? currentUser?.fullName ?? currentUser?.email ?? "Authenticated creator"} />
@@ -894,7 +894,7 @@ export function BiltyForm({
   );
 }
 
-function ReadOnlyWorkflowField({ label, value }: { label: string; value: string }) {
+function ReadOnlyWorkflowField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
