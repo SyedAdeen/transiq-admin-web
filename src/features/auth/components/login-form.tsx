@@ -29,7 +29,7 @@ export function LoginForm() {
     defaultValues: {
       username: "",
       password: "",
-      remember: true,
+      remember: false,
     },
   });
   useClearFieldErrorsOnChange(form);
