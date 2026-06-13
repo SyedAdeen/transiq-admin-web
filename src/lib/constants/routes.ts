@@ -11,6 +11,7 @@ export const APP_ROUTES = {
   driverDetails: (id: string) => `/drivers/${id}/details`,
   vehicles: "/vehicles",
   newVehicle: "/vehicles/new",
+  vehicleDetails: (id: string) => `/vehicles/${id}/details`,
   vehicleTypes: "/vehicle-types",
   bilty: "/bilty",
   newBilty: "/bilty/new",

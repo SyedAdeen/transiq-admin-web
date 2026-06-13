@@ -153,7 +153,7 @@ export function DriversPageClient() {
                 <Link href={`/drivers/${driver.id}`} className="font-medium text-[var(--color-primary)]">
                   Edit
                 </Link>
-                {userRole !== "operator" ? (
+                {userRole === "superadmin" ? (
                   <button
                     type="button"
                     className="font-medium text-rose-600"
