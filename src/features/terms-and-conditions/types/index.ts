@@ -12,6 +12,7 @@ export type TermsAndConditions = {
   workflowAssignment?: WorkflowAssignmentSummary | null;
   publishedAt?: string | null;
   supersededAt?: string | null;
+  archivedAt?: string | null;
   rejectionRemarks?: string | null;
   latestRejectionRemarks?: string | null;
   reviewer?: { id?: string; fullName?: string | null; email?: string | null } | null;

@@ -38,7 +38,7 @@ export function normalizeTermsClauses(clauses: string[] | string | null | undefi
 export function parseTermsClausesInput(value: string) {
   return value
     .split(/\r?\n/)
-    .map((clause) => clause.trim())
+    .map((clause) => clause.replace(/^\s*[-*]\s*/, "").trim())
     .filter(Boolean);
 }
 

@@ -26,7 +26,6 @@ import {
 import type { TermsAndConditions } from "@/features/terms-and-conditions/types";
 import { ReviewerRequestField } from "@/features/workflow/components/reviewer-request-fields";
 import { resubmitReview, submitReview } from "@/features/workflow/api";
-import { WorkflowSection } from "@/features/workflow/components/workflow-section";
 import { formatActorName, getWorkflowAssignee } from "@/features/workflow/utils";
 import {
   canManageTermsAndConditions,
@@ -48,6 +47,26 @@ const termsFormSchema = z.object({
 });
 
 type TermsFormValues = z.infer<typeof termsFormSchema>;
+
+function isArchivedTerms(terms: TermsAndConditions) {
+  return Boolean(
+    terms.archivedAt ||
+      terms.supersededAt ||
+      terms.workflowStatus === "ARCHIVED" ||
+      terms.approvalStatus === "ARCHIVED",
+  );
+}
+
+function capitalizeClauseLine(line: string) {
+  return line.replace(/^(\s*(?:[-*]\s*)?)([a-z])/, (_match, prefix: string, letter: string) => `${prefix}${letter.toUpperCase()}`);
+}
+
+function formatClausesEditorText(value: string) {
+  return value
+    .split(/\r?\n/)
+    .map((line) => capitalizeClauseLine(line))
+    .join("\n");
+}
 
 export function TermsAndConditionsPageClient() {
   const userRole = useAuthStore((state) => state.user?.role);
@@ -192,21 +211,16 @@ export function TermsAndConditionsPageClient() {
       ) : (
         <div className="grid gap-4">
           {sortedTerms.map((terms) => (
-            <div key={terms.id} className="space-y-4">
-              <TermsCard
+            <TermsCard
+              key={terms.id}
               terms={terms}
               canManage={canManage}
-              canDelete={userRole !== "operator"}
+              canDelete={userRole === "superadmin"}
+              isArchived={isArchivedTerms(terms)}
               deleting={deleteMutation.isPending}
-                onEdit={() => openEditEditor(terms)}
-                onDelete={() => handleDelete(terms)}
-              />
-              <WorkflowSection
-                entityType="TERMS_AND_CONDITIONS"
-                entityId={terms.id}
-                status={terms.workflowStatus ?? terms.approvalStatus ?? (terms.isActive ? "DRAFT" : "ARCHIVED")}
-              />
-            </div>
+              onEdit={() => openEditEditor(terms)}
+              onDelete={() => handleDelete(terms)}
+            />
           ))}
         </div>
       )}
@@ -237,6 +251,7 @@ function TermsCard({
   terms,
   canManage,
   canDelete,
+  isArchived,
   deleting,
   onEdit,
   onDelete,
@@ -244,6 +259,7 @@ function TermsCard({
   terms: TermsAndConditions;
   canManage: boolean;
   canDelete: boolean;
+  isArchived: boolean;
   deleting: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -264,7 +280,6 @@ function TermsCard({
           <p className="mt-2 text-sm text-slate-500">Updated {formatDate(terms.updatedAt ?? terms.createdAt)}</p>
           <p className="mt-1 text-sm text-slate-500">Assignee {formatActorName(getWorkflowAssignee(terms))}</p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-            {terms.version ? <span>Version {terms.version}</span> : null}
             {terms.publishedAt ? <span>Published {formatDate(terms.publishedAt)}</span> : null}
             {terms.supersededAt ? <span>Superseded {formatDate(terms.supersededAt)}</span> : null}
           </div>
@@ -274,7 +289,7 @@ function TermsCard({
             </p>
           ) : null}
         </div>
-        {canManage ? (
+        {canManage && !isArchived ? (
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="secondary" onClick={onEdit}>
               Edit
@@ -316,11 +331,45 @@ function TermsEditorDialog({
     resolver: zodResolver(termsFormSchema),
     defaultValues: {
       title: terms?.title ?? "",
-      clausesText: termsClausesToText(terms?.clauses),
+      clausesText: terms ? termsClausesToText(terms.clauses) : "- ",
       isActive: terms?.isActive ?? true,
     },
   });
   useClearFieldErrorsOnChange(form);
+  const clausesField = form.register("clausesText", {
+    onChange: (event) => {
+      const nextValue = formatClausesEditorText(event.target.value);
+      event.target.value = nextValue;
+      form.setValue("clausesText", nextValue, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    },
+  });
+
+  function handleClausesKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const textarea = event.currentTarget;
+    const selectionStart = textarea.selectionStart;
+    const selectionEnd = textarea.selectionEnd;
+    const nextValue = formatClausesEditorText(`${textarea.value.slice(0, selectionStart)}\n- ${textarea.value.slice(selectionEnd)}`);
+    const nextCursorPosition = selectionStart + 3;
+
+    textarea.value = nextValue;
+    form.setValue("clausesText", nextValue, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+    window.requestAnimationFrame(() => {
+      textarea.setSelectionRange(nextCursorPosition, nextCursorPosition);
+    });
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
@@ -337,12 +386,34 @@ function TermsEditorDialog({
               rows={8}
               className="w-full resize-y rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10"
               placeholder="Goods details must be verified before dispatch."
-              {...form.register("clausesText")}
+              {...clausesField}
+              onKeyDown={handleClausesKeyDown}
+              onFocus={(event) => {
+                if (!event.currentTarget.value.trim()) {
+                  event.currentTarget.value = "- ";
+                  form.setValue("clausesText", "- ", {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                }
+              }}
             />
           </FormField>
           <FormField label="Status" htmlFor="terms-is-active">
             <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
-              <input id="terms-is-active" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("isActive")} />
+              <input
+                id="terms-is-active"
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300"
+                {...form.register("isActive", {
+                  onChange: (event) => {
+                    form.setValue("isActive", event.currentTarget.checked, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  },
+                })}
+              />
               <span>Active</span>
             </label>
           </FormField>

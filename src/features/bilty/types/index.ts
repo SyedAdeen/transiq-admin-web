@@ -1,4 +1,5 @@
 import type { Driver } from "@/features/drivers/types";
+import type { TermsAndConditions } from "@/features/terms-and-conditions/types";
 import type { Vehicle } from "@/features/vehicles/types";
 import type { WorkflowActor, WorkflowAssignmentSummary } from "@/features/workflow/types";
 
@@ -157,6 +158,8 @@ export type Bilty = {
   receiverStrNumber?: string | null;
   receiverNtnNumber?: string | null;
   termsConditions?: boolean | null;
+  termsAndConditionsId?: string | null;
+  termsAndConditions?: TermsAndConditions | null;
   preparedBy?: WorkflowActor | string | null;
   verifiedBy?: WorkflowActor | string | null;
   approvedBy?: WorkflowActor | string | null;
@@ -238,6 +241,7 @@ export type CreateBiltyPayload = {
   receiverStrNumber?: string | null;
   receiverNtnNumber: string;
   termsConditions: boolean;
+  termsAndConditionsId?: string | null;
   serialNumber?: string;
   goods?: BiltyGoods[];
   routes?: BiltyRoute[];

@@ -115,6 +115,7 @@ export function BiltyForm({
   const watchedDepartureDateTime = useWatch({ control: form.control, name: "departureDateTime" }) ?? "";
   const watchedArrivalDateTime = useWatch({ control: form.control, name: "arrivalDateTime" }) ?? "";
   const watchedContainerTypeId = useWatch({ control: form.control, name: "containerTypeId" });
+  const watchedTermsAndConditionsId = useWatch({ control: form.control, name: "termsAndConditionsId" }) ?? "";
   const driverOptions = useMemo(
     () => mergeCurrentOption(driversQuery.data, currentDriver, watchedDriverId),
     [currentDriver, driversQuery.data, watchedDriverId],
@@ -168,11 +169,19 @@ export function BiltyForm({
   const selectedTransportType = normalizeTransportType(getVehicleTypeName(selectedVehicle ?? { type: "" }));
   const transportOptions = transportOptionsQuery.data;
   const canManageTerms = canManageTermsAndConditions(userRole);
-  const activeTerms = useMemo(() => (termsQuery.data ?? []).filter((terms) => terms.isActive), [termsQuery.data]);
-  const activeTermClauses = useMemo(
-    () => activeTerms.flatMap((terms) => normalizeTermsClauses(terms.clauses)),
-    [activeTerms],
+  const selectableTerms = useMemo(
+    () =>
+      (termsQuery.data ?? []).filter(
+        (terms) =>
+          terms.approvalStatus === "APPROVED" &&
+          terms.isActive &&
+          !terms.archivedAt &&
+          normalizeTermsClauses(terms.clauses).length,
+      ),
+    [termsQuery.data],
   );
+  const selectedTerms = selectableTerms.find((terms) => terms.id === watchedTermsAndConditionsId);
+  const selectedTermClauses = useMemo(() => normalizeTermsClauses(selectedTerms?.clauses ?? null), [selectedTerms?.clauses]);
   const goodsRows = useFieldArray({
     control: form.control,
     name: "goodsRows",
@@ -469,7 +478,7 @@ export function BiltyForm({
               />
             </FormField>
             <FormField label="ISO Code" htmlFor="isoCode" error={form.formState.errors.isoCode?.message}>
-              <Input id="isoCode" placeholder="22G1" {...form.register("isoCode")} />
+              <Input id="isoCode" maxLength={4} placeholder="22G1" {...form.register("isoCode")} />
             </FormField>
             <FormField label="Seal Number" htmlFor="containerSealNumber" error={form.formState.errors.containerSealNumber?.message}>
               <Input id="containerSealNumber" {...form.register("containerSealNumber")} />
@@ -959,27 +968,47 @@ export function BiltyForm({
               <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3 text-sm text-slate-600">
                 Loading terms and conditions...
               </p>
-            ) : activeTermClauses.length ? (
+            ) : selectableTerms.length ? (
               <>
+                <div className="max-w-md">
+                  <FormField label="Select terms" htmlFor="termsAndConditionsId" error={form.formState.errors.termsAndConditionsId?.message} required>
+                    <Select
+                      id="termsAndConditionsId"
+                      {...form.register("termsAndConditionsId", {
+                        onChange: () => {
+                          form.setValue("termsConditions", false, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                        },
+                      })}
+                    >
+                      <option value="">Select terms and conditions</option>
+                      {selectableTerms.map((terms) => (
+                        <option key={terms.id} value={terms.id}>
+                          {terms.title}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                </div>
                 <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3">
-                  {activeTerms.map((terms) => {
-                    const clauses = normalizeTermsClauses(terms.clauses);
-
-                    if (!clauses.length) {
-                      return null;
-                    }
-
-                    return (
-                      <div key={terms.id} className="space-y-2">
-                        <p className="text-sm font-semibold text-slate-900">{terms.title}</p>
+                  <div className="space-y-2">
+                    {selectedTerms ? (
+                      <>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {selectedTerms.title}
+                        </p>
                         <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
-                          {clauses.map((term) => (
+                          {selectedTermClauses.map((term) => (
                             <li key={term}>{term}</li>
                           ))}
                         </ul>
-                      </div>
-                    );
-                  })}
+                      </>
+                    ) : (
+                      <p className="text-sm text-slate-600">Select a terms title to preview its clauses.</p>
+                    )}
+                  </div>
                 </div>
                 <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
                   <input id="termsConditions" type="checkbox" className="h-4 w-4 rounded border-slate-300" {...form.register("termsConditions")} />
@@ -988,11 +1017,11 @@ export function BiltyForm({
               </>
             ) : (
               <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-4">
-                <p className="text-sm font-semibold text-slate-900">No active terms and conditions found.</p>
+                <p className="text-sm font-semibold text-slate-900">No approved active terms and conditions found.</p>
                 <p className="mt-1 text-sm leading-6 text-slate-600">
                   {canManageTerms
-                    ? "Add active terms and conditions before creating a bilty."
-                    : "Please ask an admin to add active terms and conditions before creating a bilty."}
+                    ? "Add and approve active terms and conditions before creating a bilty."
+                    : "Please ask an admin to add approved active terms and conditions before creating a bilty."}
                 </p>
                 <Link href={APP_ROUTES.termsAndConditions} className="mt-3 inline-flex text-sm font-semibold text-[var(--color-primary)]">
                   {canManageTerms ? "Add terms and conditions" : "View terms and conditions"}
@@ -1004,7 +1033,7 @@ export function BiltyForm({
         </div>
 
       {requestSection}
-      <SubmitButton loading={loading} disabled={submitDisabled || (!termsQuery.isLoading && !activeTermClauses.length)}>
+      <SubmitButton loading={loading} disabled={submitDisabled || (!termsQuery.isLoading && !selectableTerms.length)}>
         {submitLabel}
       </SubmitButton>
     </form>
