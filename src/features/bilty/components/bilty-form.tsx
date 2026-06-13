@@ -35,6 +35,7 @@ import {
   createEmptyGoodsRow,
   getBiltyFormDefaults,
   keepDigitsOnly,
+  keepLettersAndSpaces,
   keepNumericInput,
   normalizeTransportType,
   transportDetailFieldNames,
@@ -424,6 +425,12 @@ export function BiltyForm({
           <FormField label="Driver Mobile" htmlFor="driverPhoneMirror">
             <Input id="driverPhoneMirror" value={formatPakPhoneNumber(selectedDriver?.phoneNumber)} disabled readOnly />
           </FormField>
+          <FormField label="Route Permit Number" htmlFor="routePermitNumber" error={form.formState.errors.routePermitNumber?.message}>
+            <Input id="routePermitNumber" {...form.register("routePermitNumber")} />
+          </FormField>
+          <FormField label="Digital Invoice Number" htmlFor="digitalInvoiceNumber" error={form.formState.errors.digitalInvoiceNumber?.message}>
+            <Input id="digitalInvoiceNumber" {...form.register("digitalInvoiceNumber")} />
+          </FormField>
         </div>
       </div>
 
@@ -447,7 +454,19 @@ export function BiltyForm({
               />
             </FormField>
             <FormField label="Container Number" htmlFor="containerNumber" error={form.formState.errors.containerNumber?.message}>
-              <Input id="containerNumber" placeholder="MSKU1234567" {...form.register("containerNumber")} />
+              <Input
+                id="containerNumber"
+                maxLength={11}
+                placeholder="MSKU1234567"
+                {...form.register("containerNumber", {
+                  onChange: (event) => {
+                    form.setValue("containerNumber", event.target.value.toUpperCase(), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    });
+                  },
+                })}
+              />
             </FormField>
             <FormField label="ISO Code" htmlFor="isoCode" error={form.formState.errors.isoCode?.message}>
               <Input id="isoCode" placeholder="22G1" {...form.register("isoCode")} />
@@ -549,7 +568,17 @@ export function BiltyForm({
         </div>
         <div className={formGridClassName}>
           <FormField label="Sender Name" htmlFor="senderName" error={form.formState.errors.senderName?.message} required>
-            <Input id="senderName" {...form.register("senderName")} />
+            <Input
+              id="senderName"
+              {...form.register("senderName", {
+                onChange: (event) => {
+                  form.setValue("senderName", keepLettersAndSpaces(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
           </FormField>
           <FormField label="Sender address" htmlFor="senderAddress" error={form.formState.errors.senderAddress?.message} required>
             <Input id="senderAddress" {...form.register("senderAddress")} />
@@ -560,7 +589,17 @@ export function BiltyForm({
             error={form.formState.errors.senderContactPerson?.message}
             required
           >
-            <Input id="senderContactPerson" {...form.register("senderContactPerson")} />
+            <Input
+              id="senderContactPerson"
+              {...form.register("senderContactPerson", {
+                onChange: (event) => {
+                  form.setValue("senderContactPerson", keepLettersAndSpaces(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
           </FormField>
           <FormField
             label="Sender Phone Number"
@@ -584,8 +623,47 @@ export function BiltyForm({
               })}
             />
           </FormField>
+          <FormField label="Sender STR Number" htmlFor="senderStrNumber" error={form.formState.errors.senderStrNumber?.message}>
+            <Input
+              id="senderStrNumber"
+              inputMode="numeric"
+              {...form.register("senderStrNumber", {
+                onChange: (event) => {
+                  form.setValue("senderStrNumber", keepDigitsOnly(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
+          </FormField>
+          <FormField label="Sender NTN Number" htmlFor="senderNtnNumber" error={form.formState.errors.senderNtnNumber?.message} required>
+            <Input
+              id="senderNtnNumber"
+              inputMode="numeric"
+              maxLength={13}
+              {...form.register("senderNtnNumber", {
+                onChange: (event) => {
+                  form.setValue("senderNtnNumber", keepDigitsOnly(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
+          </FormField>
           <FormField label="Receiver Name" htmlFor="receiverName" error={form.formState.errors.receiverName?.message} required>
-            <Input id="receiverName" {...form.register("receiverName")} />
+            <Input
+              id="receiverName"
+              {...form.register("receiverName", {
+                onChange: (event) => {
+                  form.setValue("receiverName", keepLettersAndSpaces(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
           </FormField>
           <FormField label="Receiver address" htmlFor="receiverAddress" error={form.formState.errors.receiverAddress?.message} required>
             <Input id="receiverAddress" {...form.register("receiverAddress")} />
@@ -596,7 +674,17 @@ export function BiltyForm({
             error={form.formState.errors.receiverContactPerson?.message}
             required
           >
-            <Input id="receiverContactPerson" {...form.register("receiverContactPerson")} />
+            <Input
+              id="receiverContactPerson"
+              {...form.register("receiverContactPerson", {
+                onChange: (event) => {
+                  form.setValue("receiverContactPerson", keepLettersAndSpaces(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
           </FormField>
           <FormField
             label="Receiver Phone Number"
@@ -613,6 +701,35 @@ export function BiltyForm({
               {...form.register("receiverPhoneNumber", {
                 onChange: (event) => {
                   form.setValue("receiverPhoneNumber", formatPakPhoneNumber(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
+          </FormField>
+          <FormField label="Receiver STR Number" htmlFor="receiverStrNumber" error={form.formState.errors.receiverStrNumber?.message}>
+            <Input
+              id="receiverStrNumber"
+              inputMode="numeric"
+              {...form.register("receiverStrNumber", {
+                onChange: (event) => {
+                  form.setValue("receiverStrNumber", keepDigitsOnly(event.target.value), {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  });
+                },
+              })}
+            />
+          </FormField>
+          <FormField label="Receiver NTN Number" htmlFor="receiverNtnNumber" error={form.formState.errors.receiverNtnNumber?.message} required>
+            <Input
+              id="receiverNtnNumber"
+              inputMode="numeric"
+              maxLength={13}
+              {...form.register("receiverNtnNumber", {
+                onChange: (event) => {
+                  form.setValue("receiverNtnNumber", keepDigitsOnly(event.target.value), {
                     shouldValidate: true,
                     shouldDirty: true,
                   });
@@ -653,10 +770,10 @@ export function BiltyForm({
               <tr>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Sr.</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Particular</th>
-                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Total unit</th>
                 <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Unit</th>
-                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Weight</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Total unit</th>
                 <th className="min-w-36 border-b border-[var(--color-border)] px-3 py-2 text-left">Factor</th>
+                <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Weight</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Destination</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Total fare</th>
                 <th className="border-b border-[var(--color-border)] px-3 py-2 text-left">Received</th>
@@ -688,16 +805,6 @@ export function BiltyForm({
                     <Input className="h-10" {...form.register(`goodsRows.${index}.particular`)} />
                     <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.particular?.message} />
                   </td>
-                  <td className="border-b border-[var(--color-border)] p-2 align-top">
-                    <Input
-                      inputMode="numeric"
-                      className="h-10"
-                      {...form.register(`goodsRows.${index}.totalUnit`, {
-                        onChange: (event) => setGoodsNumericValue(index, "totalUnit", event.target.value),
-                      })}
-                    />
-                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalUnit?.message} />
-                  </td>
                   <td className="min-w-36 border-b border-[var(--color-border)] p-2 align-top">
                     <Select className="h-10" {...form.register(`goodsRows.${index}.unit`)}>
                       <option value="">Select</option>
@@ -711,14 +818,13 @@ export function BiltyForm({
                   </td>
                   <td className="border-b border-[var(--color-border)] p-2 align-top">
                     <Input
-                      inputMode="decimal"
-                      pattern="[0-9.]*"
+                      inputMode="numeric"
                       className="h-10"
-                      {...form.register(`goodsRows.${index}.weight`, {
-                        onChange: (event) => setGoodsWeightValue(index, event.target.value),
+                      {...form.register(`goodsRows.${index}.totalUnit`, {
+                        onChange: (event) => setGoodsNumericValue(index, "totalUnit", event.target.value),
                       })}
                     />
-                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.weight?.message} />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.totalUnit?.message} />
                   </td>
                   <td className="min-w-36 border-b border-[var(--color-border)] p-2 align-top">
                     <Select className="h-10" {...form.register(`goodsRows.${index}.factor`)}>
@@ -730,6 +836,17 @@ export function BiltyForm({
                       ))}
                     </Select>
                     <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.factor?.message} />
+                  </td>
+                  <td className="border-b border-[var(--color-border)] p-2 align-top">
+                    <Input
+                      inputMode="decimal"
+                      pattern="[0-9.]*"
+                      className="h-10"
+                      {...form.register(`goodsRows.${index}.weight`, {
+                        onChange: (event) => setGoodsWeightValue(index, event.target.value),
+                      })}
+                    />
+                    <GoodsCellError message={form.formState.errors.goodsRows?.[index]?.weight?.message} />
                   </td>
                   <td className="border-b border-[var(--color-border)] p-2 align-top">
                     <Select

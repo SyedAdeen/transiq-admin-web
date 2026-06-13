@@ -80,6 +80,25 @@ function optionalDateInput(message: string) {
   return z.string().trim().refine((value) => !value || isValidDateInput(value), message);
 }
 
+function optionalDigitsOnly(label: string) {
+  return z
+    .string()
+    .trim()
+    .refine((value) => !value || /^\d+$/.test(value), `${label} must contain only digits.`);
+}
+
+function requiredNtn(label: string) {
+  return z.string().trim().regex(/^\d{7,13}$/, `${label} must contain 7 to 13 digits.`);
+}
+
+function requiredLettersAndSpaces(label: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, `${label} is required.`)
+    .regex(/^[A-Za-z\s]+$/, `${label} must contain alphabets only.`);
+}
+
 export const biltySchema = z.object({
   date: z.string().trim().refine(isValidDateInput, "Date is required."),
   biltyNumber: z.string().trim().regex(/^EB-\d{4}-\d{4}$/, "Bilty number must be in EB-YYYY-XXXX format."),
@@ -89,20 +108,26 @@ export const biltySchema = z.object({
   destination: z.string().trim().min(1, "Destination is required."),
   route: z.string().trim(),
   status: z.string().trim(),
-  senderName: z.string().trim().min(1, "Sender name is required."),
+  routePermitNumber: z.string().trim(),
+  digitalInvoiceNumber: z.string().trim(),
+  senderName: requiredLettersAndSpaces("Sender name"),
   senderAddress: z.string().trim().min(1, "Sender address is required."),
-  senderContactPerson: z.string().trim().min(1, "Sender contact person is required."),
+  senderContactPerson: requiredLettersAndSpaces("Sender contact person"),
   senderPhoneNumber: z
     .string()
     .trim()
     .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
-  receiverName: z.string().trim().min(1, "Receiver name is required."),
+  senderStrNumber: optionalDigitsOnly("Sender STR number"),
+  senderNtnNumber: requiredNtn("Sender NTN number"),
+  receiverName: requiredLettersAndSpaces("Receiver name"),
   receiverAddress: z.string().trim().min(1, "Receiver address is required."),
-  receiverContactPerson: z.string().trim().min(1, "Receiver contact person is required."),
+  receiverContactPerson: requiredLettersAndSpaces("Receiver contact person"),
   receiverPhoneNumber: z
     .string()
     .trim()
     .refine((value) => /^03\d{9}$/.test(stripPakPhoneNumber(value)), "Phone number must start with 03 and contain 11 digits."),
+  receiverStrNumber: optionalDigitsOnly("Receiver STR number"),
+  receiverNtnNumber: requiredNtn("Receiver NTN number"),
   termsConditions: z.boolean(),
   goodsRows: z.array(goodsRowSchema).min(1, "Add at least one goods row."),
   routeRows: z.array(routeRowSchema),
@@ -111,7 +136,7 @@ export const biltySchema = z.object({
   departureDateTime: z.string().trim().refine(isValidDateTimeInput, "Departure date & time is required."),
   arrivalDateTime: z.string().trim().refine(isValidDateTimeInput, "Arrival date & time is required."),
   containerTypeId: z.string().trim(),
-  containerNumber: z.string().trim(),
+  containerNumber: z.string().trim().refine((value) => !value || value.length === 11, "Container number must be 11 characters."),
   isoCode: z.string().trim(),
   containerSealNumber: z.string().trim(),
   containerTareWeight: z.string().trim(),

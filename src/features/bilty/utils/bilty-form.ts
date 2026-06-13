@@ -149,6 +149,10 @@ export function keepNumericInput(value?: string | null) {
   return `${whole}.${decimalParts.join("")}`;
 }
 
+export function keepLettersAndSpaces(value?: string | null) {
+  return (value ?? "").replace(/[^A-Za-z\s]/g, "");
+}
+
 export type NormalizedTransportType = "truck" | "trailer" | "container" | "pickup-van" | "tanker";
 
 export function normalizeTransportType(value?: string | null): NormalizedTransportType | undefined {
@@ -383,14 +387,20 @@ export function getBiltyFormDefaults(defaultValues?: LegacyBiltyFormDefaults): D
     destination: defaultValues?.destination ?? "",
     route: defaultValues?.route ?? "",
     status: defaultValues?.status ?? "DRAFT",
+    routePermitNumber: defaultValues?.routePermitNumber ?? "",
+    digitalInvoiceNumber: defaultValues?.digitalInvoiceNumber ?? "",
     senderName: defaultValues?.senderName ?? "",
     senderAddress: defaultValues?.senderAddress ?? "",
     senderContactPerson: defaultValues?.senderContactPerson ?? "",
     senderPhoneNumber: formatPakPhoneNumber(defaultValues?.senderPhoneNumber),
+    senderStrNumber: defaultValues?.senderStrNumber ?? "",
+    senderNtnNumber: defaultValues?.senderNtnNumber ?? "",
     receiverName: defaultValues?.receiverName ?? "",
     receiverAddress: defaultValues?.receiverAddress ?? "",
     receiverContactPerson: defaultValues?.receiverContactPerson ?? "",
     receiverPhoneNumber: formatPakPhoneNumber(defaultValues?.receiverPhoneNumber),
+    receiverStrNumber: defaultValues?.receiverStrNumber ?? "",
+    receiverNtnNumber: defaultValues?.receiverNtnNumber ?? "",
     termsConditions: defaultValues?.termsConditions ?? false,
     goodsRows: getGoodsRowsFromDefaultValues(defaultValues),
     routeRows: getRouteRowsFromDefaultValues(defaultValues),
@@ -460,14 +470,20 @@ export function mapBiltyToFormValues(bilty?: Bilty): Partial<BiltyFormValues> | 
     destination: bilty.destination,
     route: bilty.route,
     status: bilty.status ?? "DRAFT",
+    routePermitNumber: bilty.routePermitNumber ?? "",
+    digitalInvoiceNumber: bilty.digitalInvoiceNumber ?? "",
     senderName: bilty.senderName,
     senderAddress: bilty.senderAddress ?? "",
     senderContactPerson: bilty.senderContactPerson ?? "",
     senderPhoneNumber: formatPakPhoneNumber(bilty.senderPhoneNumber),
+    senderStrNumber: bilty.senderStrNumber ?? "",
+    senderNtnNumber: bilty.senderNtnNumber ?? "",
     receiverName: bilty.receiverName,
     receiverAddress: bilty.receiverAddress ?? "",
     receiverContactPerson: bilty.receiverContactPerson ?? "",
     receiverPhoneNumber: formatPakPhoneNumber(bilty.receiverPhoneNumber),
+    receiverStrNumber: bilty.receiverStrNumber ?? "",
+    receiverNtnNumber: bilty.receiverNtnNumber ?? "",
     termsConditions: Boolean(bilty.termsConditions),
     goodsRows: getGoodsRowsFromBilty(bilty),
     routeRows: getRouteRowsFromBilty(bilty),
@@ -558,14 +574,20 @@ export function transformBiltyFormValuesToPayload(values: BiltyFormValues, trans
     destination: values.destination.trim(),
     // route: values.route.trim() || undefined,
     routes,
+    routePermitNumber: optionalTrimmed(values.routePermitNumber),
+    digitalInvoiceNumber: optionalTrimmed(values.digitalInvoiceNumber),
     senderName: values.senderName.trim(),
     senderAddress: values.senderAddress.trim(),
     senderContactPerson: values.senderContactPerson.trim(),
     senderPhoneNumber: stripPakPhoneNumber(values.senderPhoneNumber),
+    senderStrNumber: optionalTrimmed(values.senderStrNumber),
+    senderNtnNumber: values.senderNtnNumber.trim(),
     receiverName: values.receiverName.trim(),
     receiverAddress: values.receiverAddress.trim(),
     receiverContactPerson: values.receiverContactPerson.trim(),
     receiverPhoneNumber: stripPakPhoneNumber(values.receiverPhoneNumber),
+    receiverStrNumber: optionalTrimmed(values.receiverStrNumber),
+    receiverNtnNumber: values.receiverNtnNumber.trim(),
     termsConditions: values.termsConditions,
     serialNumber: firstSerialNumber || undefined,
     goods,
