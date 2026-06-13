@@ -17,6 +17,7 @@ import { formatActorName } from "@/features/workflow/utils";
 import { getVehicleTypeName } from "@/features/vehicles/utils/vehicle-types";
 import { RoutePreview } from "@/features/bilty/components/route-preview";
 import { useTermsAndConditionsQuery } from "@/features/terms-and-conditions/hooks";
+import type { TermsAndConditions } from "@/features/terms-and-conditions/types";
 import { normalizeTermsClauses } from "@/features/terms-and-conditions/utils/terms-and-conditions";
 import {
   formatBiltyCurrencyAmount,
@@ -76,6 +77,9 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const routeStops = (bilty.routes ?? []).filter((route) => route.destination && route.destination !== bilty.origin && route.destination !== bilty.destination);
   const departureTime = bilty.departureDateTime;
   const arrivalTime = bilty.arrivalDateTime;
+  const attachedTerms =
+    bilty.termsAndConditions ??
+    (bilty.termsAndConditionsId ? (termsQuery.data ?? []).find((terms) => terms.id === bilty.termsAndConditionsId) ?? null : null);
 
   return (
     <div className="space-y-6">
@@ -200,8 +204,8 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
             ]}
           />
           <TermsDisplay
-            loading={termsQuery.isLoading}
-            terms={(termsQuery.data ?? []).filter((terms) => terms.isActive)}
+            loading={termsQuery.isLoading && !attachedTerms}
+            terms={attachedTerms ? [attachedTerms] : []}
           />
         </div>
       </Card>
@@ -426,7 +430,7 @@ function TermsDisplay({
   terms,
 }: {
   loading: boolean;
-  terms: Array<{ id: string; title: string; clauses: string[] | string | null }>;
+  terms: TermsAndConditions[];
 }) {
   if (loading) {
     return <DetailSection title="Terms & Conditions" items={[{ label: "Terms", value: "Loading..." }]} />;
@@ -445,7 +449,10 @@ function TermsDisplay({
 
           return (
             <div key={item.id} className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
-              <p className="text-sm font-semibold text-slate-950">{item.title}</p>
+              <p className="text-sm font-semibold text-slate-950">
+                {item.title}
+                {item.version ? <span className="ml-2 text-xs font-medium text-slate-500">Version {item.version}</span> : null}
+              </p>
               {clauses.length ? (
                 <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
                   {clauses.map((clause) => (
