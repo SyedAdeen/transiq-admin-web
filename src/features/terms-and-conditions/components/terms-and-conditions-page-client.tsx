@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { z } from "zod";
 
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -57,15 +57,30 @@ function isArchivedTerms(terms: TermsAndConditions) {
   );
 }
 
-function capitalizeClauseLine(line: string) {
-  return line.replace(/^(\s*(?:[-*]\s*)?)([a-z])/, (_match, prefix: string, letter: string) => `${prefix}${letter.toUpperCase()}`);
+function capitalizeFirstLetter(value: string) {
+  return value.replace(/^([a-z])/, (_match, letter: string) => letter.toUpperCase());
+}
+
+function formatClauseEditorLine(line: string) {
+  const cleaned = line.replace(/^\s*[-*]\s*/, "").trimStart();
+
+  if (!cleaned) {
+    return line.trim() ? "- " : "";
+  }
+
+  return `- ${capitalizeFirstLetter(cleaned)}`;
 }
 
 function formatClausesEditorText(value: string) {
   return value
     .split(/\r?\n/)
-    .map((line) => capitalizeClauseLine(line))
+    .map((line) => formatClauseEditorLine(line))
     .join("\n");
+}
+
+function getClausesEditorDefault(terms: TermsAndConditions | null) {
+  const formatted = terms ? formatClausesEditorText(termsClausesToText(terms.clauses)) : "";
+  return formatted.trim() ? formatted : "- ";
 }
 
 export function TermsAndConditionsPageClient() {
@@ -331,11 +346,57 @@ function TermsEditorDialog({
     resolver: zodResolver(termsFormSchema),
     defaultValues: {
       title: terms?.title ?? "",
-      clausesText: terms ? termsClausesToText(terms.clauses) : "- ",
+      clausesText: getClausesEditorDefault(terms),
       isActive: terms?.isActive ?? true,
     },
   });
   useClearFieldErrorsOnChange(form);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
+      <div aria-modal="true" role="dialog" className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <h2 className="text-lg font-semibold text-slate-950">{terms ? "Edit terms" : "Add terms"}</h2>
+
+        <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+          <FormField label="Title" htmlFor="terms-title" error={form.formState.errors.title?.message} required>
+            <Input id="terms-title" {...form.register("title")} />
+          </FormField>
+          <ClausesField form={form} />
+          <FormField label="Status" htmlFor="terms-is-active">
+            <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
+              <input
+                id="terms-is-active"
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300"
+                {...form.register("isActive", {
+                  onChange: (event) => {
+                    form.setValue("isActive", event.currentTarget.checked, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  },
+                })}
+              />
+              <span>Active</span>
+            </label>
+          </FormField>
+          {requestSection}
+
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={loading} disabled={submitDisabled}>
+              {submitLabel}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ClausesField({ form }: { form: UseFormReturn<TermsFormValues> }) {
   const clausesField = form.register("clausesText", {
     onChange: (event) => {
       const nextValue = formatClausesEditorText(event.target.value);
@@ -372,63 +433,24 @@ function TermsEditorDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
-      <div aria-modal="true" role="dialog" className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
-        <h2 className="text-lg font-semibold text-slate-950">{terms ? "Edit terms" : "Add terms"}</h2>
-
-        <form className="mt-6 space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
-          <FormField label="Title" htmlFor="terms-title" error={form.formState.errors.title?.message} required>
-            <Input id="terms-title" {...form.register("title")} />
-          </FormField>
-          <FormField label="Clauses" htmlFor="terms-clauses" error={form.formState.errors.clausesText?.message} required>
-            <textarea
-              id="terms-clauses"
-              rows={8}
-              className="w-full resize-y rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10"
-              placeholder="Goods details must be verified before dispatch."
-              {...clausesField}
-              onKeyDown={handleClausesKeyDown}
-              onFocus={(event) => {
-                if (!event.currentTarget.value.trim()) {
-                  event.currentTarget.value = "- ";
-                  form.setValue("clausesText", "- ", {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  });
-                }
-              }}
-            />
-          </FormField>
-          <FormField label="Status" htmlFor="terms-is-active">
-            <label className="flex min-h-[42px] items-center gap-3 text-sm font-medium text-slate-700">
-              <input
-                id="terms-is-active"
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300"
-                {...form.register("isActive", {
-                  onChange: (event) => {
-                    form.setValue("isActive", event.currentTarget.checked, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    });
-                  },
-                })}
-              />
-              <span>Active</span>
-            </label>
-          </FormField>
-          {requestSection}
-
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={loading} disabled={submitDisabled}>
-              {submitLabel}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <FormField label="Clauses" htmlFor="terms-clauses" error={form.formState.errors.clausesText?.message} required>
+      <textarea
+        id="terms-clauses"
+        rows={8}
+        className="w-full resize-y rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-4 focus:ring-[var(--color-primary)]/10"
+        placeholder="Goods details must be verified before dispatch."
+        {...clausesField}
+        onKeyDown={handleClausesKeyDown}
+        onFocus={(event) => {
+          if (!event.currentTarget.value.trim()) {
+            event.currentTarget.value = "- ";
+            form.setValue("clausesText", "- ", {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
+          }
+        }}
+      />
+    </FormField>
   );
 }
