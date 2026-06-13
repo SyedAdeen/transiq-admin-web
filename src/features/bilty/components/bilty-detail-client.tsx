@@ -151,6 +151,8 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
               { label: "Driver CNIC", value: formatCnic(bilty.driver?.cnic) || "N/A" },
               { label: "Driver License", value: bilty.driver?.licenseNumber ?? "N/A" },
               { label: "Driver Mobile", value: formatPakPhoneNumber(bilty.driver?.phoneNumber) || "N/A" },
+              { label: "Route Permit Number", value: bilty.routePermitNumber ?? "N/A" },
+              { label: "Digital Invoice Number", value: bilty.digitalInvoiceNumber ?? "N/A" },
             ]}
           />
           {transportDetailItems ? <DetailSection title="Transport Details" items={transportDetailItems} /> : null}
@@ -177,10 +179,14 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
               { label: "Sender Address", value: bilty.senderAddress ?? "N/A" },
               { label: "Sender Contact Person", value: bilty.senderContactPerson ?? "N/A" },
               { label: "Sender Phone", value: formatPakPhoneNumber(bilty.senderPhoneNumber) || "N/A" },
+              { label: "Sender STR Number", value: bilty.senderStrNumber ?? "N/A" },
+              { label: "Sender NTN Number", value: bilty.senderNtnNumber ?? "N/A" },
               { label: "Receiver Name", value: bilty.receiverName ?? "N/A" },
               { label: "Receiver Address", value: bilty.receiverAddress ?? "N/A" },
               { label: "Receiver Contact Person", value: bilty.receiverContactPerson ?? "N/A" },
               { label: "Receiver Phone", value: formatPakPhoneNumber(bilty.receiverPhoneNumber) || "N/A" },
+              { label: "Receiver STR Number", value: bilty.receiverStrNumber ?? "N/A" },
+              { label: "Receiver NTN Number", value: bilty.receiverNtnNumber ?? "N/A" },
             ]}
           />
           <GoodsTable goods={bilty.goods} bilty={bilty} />
@@ -375,10 +381,10 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
             <tr>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Sr.</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Particular</th>
-              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Total Unit</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Unit</th>
-              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Weight</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Total Unit</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Factor</th>
+              <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Weight</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Destination</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Total Fare</th>
               <th className="border-b border-[var(--color-border)] px-3 py-3 text-left">Advance</th>
@@ -390,10 +396,10 @@ function GoodsTable({ goods, bilty }: { goods?: BiltyGoods[]; bilty: Bilty }) {
               <tr key={row.id ?? `${row.srNo}-${index}`}>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.srNo}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 font-medium text-slate-900">{row.particular}</td>
-                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatNumber(row.totalUnit)}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.unit}</td>
-                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatNumber(row.weight)}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatNumber(row.totalUnit)}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.factor}</td>
+                <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatNumber(row.weight)}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{row.totalQtyDestination || "N/A"}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatBiltyCurrencyAmount(row.totalFare, row.currency)}</td>
                 <td className="border-b border-[var(--color-border)] px-3 py-3 text-slate-700">{formatBiltyCurrencyAmount(row.advanceReceived, row.currency)}</td>
