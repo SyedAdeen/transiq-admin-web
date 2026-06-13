@@ -188,6 +188,9 @@ export function VehiclesPageClient() {
             header: "Actions",
             render: (vehicle) => (
               <div className="flex flex-wrap gap-3">
+                <Link href={APP_ROUTES.vehicleDetails(vehicle.id)} className="font-medium text-slate-600">
+                  Details
+                </Link>
                 <Link href={`/vehicles/${vehicle.id}`} className="font-medium text-[var(--color-primary)]">
                   Edit
                 </Link>
@@ -198,7 +201,7 @@ export function VehiclesPageClient() {
                 >
                   Assign driver
                 </button> */}
-                {userRole !== "operator" ? (
+                {userRole === "superadmin" ? (
                   <button
                     type="button"
                     className="font-medium text-rose-600"
