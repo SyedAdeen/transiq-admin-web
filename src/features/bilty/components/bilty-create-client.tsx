@@ -11,7 +11,11 @@ import { useAuthStore } from "@/features/auth/store/auth-store";
 import { BiltyForm } from "@/features/bilty/components/bilty-form";
 import { useCreateBiltyMutation, useNextBiltyNumberQuery } from "@/features/bilty/hooks";
 import type { BiltyFormValues } from "@/features/bilty/schemas/bilty-schema";
-import { transformBiltyFormValuesToPayload, type NormalizedTransportType } from "@/features/bilty/utils/bilty-form";
+import {
+  createBiltyDraftStorageKey,
+  transformBiltyFormValuesToPayload,
+  type NormalizedTransportType,
+} from "@/features/bilty/utils/bilty-form";
 import { BiltyRequestFields } from "@/features/workflow/components/reviewer-request-fields";
 import { submitBilty } from "@/features/workflow/api";
 import { APP_ROUTES } from "@/lib/constants/routes";
@@ -41,6 +45,7 @@ export function BiltyCreateClient() {
       }
 
       const bilty = await mutation.mutateAsync(transformBiltyFormValuesToPayload(values, transportType));
+      window.localStorage.removeItem(createBiltyDraftStorageKey);
 
       if (requestMode) {
         const response = await submitBilty(
@@ -75,6 +80,7 @@ export function BiltyCreateClient() {
           onSubmit={handleSubmit}
           loading={mutation.isPending}
           submitLabel={requestMode === "VERIFY" ? "Send for Verification" : requestMode === "APPROVE" ? "Request Approval" : "Create bilty"}
+          draftStorageKey={createBiltyDraftStorageKey}
           requestSection={
             requestMode ? (
               <BiltyRequestFields

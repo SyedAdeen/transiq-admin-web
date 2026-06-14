@@ -29,6 +29,8 @@ export const biltyGoodsUnitOptions = [
 
 const defaultBiltyCompanyName = "Transiq";
 
+export const createBiltyDraftStorageKey = "create-bilty-form-draft:v1";
+
 const emptyGoodsRow = {
   srNo: "1",
   particular: "",

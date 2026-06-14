@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useFieldArray, useForm, useWatch, type UseFormRegisterReturn } from "react-hook-form";
+import { useFieldArray, useForm, useFormState, useWatch, type UseFormRegisterReturn } from "react-hook-form";
 
 import { DateInput } from "@/components/forms/date-input";
 import { handleEnterKeyAsNextField } from "@/components/forms/form-keyboard";
@@ -53,6 +53,12 @@ type BiltyFormDefaultValues = Partial<BiltyFormValues> & {
   approvedBy?: ReactNode;
 };
 
+type BiltyFormDraft = {
+  values?: Partial<BiltyFormValues>;
+  vehicleTypeId?: string;
+  manualVehicleTypeId?: string;
+};
+
 function mergeCurrentOption<T extends { id: string }>(options: T[] | undefined, currentOption: T | null | undefined, currentId?: string) {
   const availableOptions = options ?? [];
 
@@ -71,6 +77,29 @@ function getVehicleOptionLabel(vehicle: Vehicle) {
   return vehicle.vehicleNumber;
 }
 
+function readBiltyFormDraft(storageKey: string) {
+  try {
+    const rawDraft = window.localStorage.getItem(storageKey);
+
+    if (!rawDraft) {
+      return null;
+    }
+
+    const draft = JSON.parse(rawDraft) as BiltyFormDraft;
+    return draft && typeof draft === "object" ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeBiltyFormDraft(storageKey: string, draft: BiltyFormDraft) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(draft));
+  } catch {
+    // The form should keep working even when browser storage is unavailable.
+  }
+}
+
 export function BiltyForm({
   defaultValues,
   currentDriver,
@@ -80,6 +109,7 @@ export function BiltyForm({
   submitLabel = "Create bilty",
   requestSection,
   submitDisabled,
+  draftStorageKey,
 }: {
   defaultValues?: BiltyFormDefaultValues;
   currentDriver?: Driver | null;
@@ -89,6 +119,7 @@ export function BiltyForm({
   submitLabel?: string;
   requestSection?: React.ReactNode;
   submitDisabled?: boolean;
+  draftStorageKey?: string;
 }) {
   const driversQuery = useDriversQuery();
   const vehiclesQuery = useVehiclesQuery();
@@ -98,13 +129,18 @@ export function BiltyForm({
   const userRole = useAuthStore((state) => state.user?.role);
   const currentUser = useAuthStore((state) => state.user);
   const previousTransportTypeRef = useRef<NormalizedTransportType | undefined>(undefined);
+  const hasHydratedDraftRef = useRef(false);
+  const isHydratingDraftRef = useRef(false);
+  const hasStoredDraftRef = useRef(false);
   const [draggedGoodsRowIndex, setDraggedGoodsRowIndex] = useState<number | null>(null);
   const [manualVehicleTypeId, setSelectedVehicleTypeId] = useState("");
   const form = useForm<BiltyFormValues>({
     resolver: zodResolver(biltySchema),
     defaultValues: getBiltyFormDefaults(defaultValues),
   });
+  const { isDirty } = useFormState({ control: form.control });
   useClearFieldErrorsOnChange(form);
+  const watchedFormValues = useWatch({ control: form.control });
   const watchedDriverId = useWatch({ control: form.control, name: "driverId" });
   const watchedVehicleId = useWatch({ control: form.control, name: "vehicleId" });
   const watchedGoodsRows = useWatch({ control: form.control, name: "goodsRows" });
@@ -203,10 +239,51 @@ export function BiltyForm({
   ).map((destination) => ({ label: destination, value: destination }));
 
   useEffect(() => {
-    form.reset(getBiltyFormDefaults(defaultValues));
-  }, [defaultValues, form]);
+    if (!draftStorageKey) {
+      form.reset(getBiltyFormDefaults(defaultValues));
+      return;
+    }
+
+    if (!hasHydratedDraftRef.current) {
+      hasHydratedDraftRef.current = true;
+      const draft = readBiltyFormDraft(draftStorageKey);
+
+      if (draft?.values) {
+        const draftVehicleTypeId = draft.vehicleTypeId ?? draft.manualVehicleTypeId ?? "";
+
+        isHydratingDraftRef.current = true;
+        form.reset(getBiltyFormDefaults({ ...defaultValues, ...draft.values }));
+        hasStoredDraftRef.current = true;
+        window.setTimeout(() => {
+          setSelectedVehicleTypeId(draftVehicleTypeId);
+          isHydratingDraftRef.current = false;
+        }, 0);
+        return;
+      }
+    }
+
+    if (!hasStoredDraftRef.current) {
+      form.reset(getBiltyFormDefaults(defaultValues));
+    }
+  }, [defaultValues, draftStorageKey, form]);
 
   useEffect(() => {
+    if (!draftStorageKey || !hasHydratedDraftRef.current || isHydratingDraftRef.current || (!isDirty && !manualVehicleTypeId)) {
+      return;
+    }
+
+    hasStoredDraftRef.current = true;
+    writeBiltyFormDraft(draftStorageKey, {
+      values: form.getValues(),
+      vehicleTypeId: selectedVehicleTypeId,
+    });
+  }, [draftStorageKey, form, isDirty, manualVehicleTypeId, selectedVehicleTypeId, watchedFormValues]);
+
+  useEffect(() => {
+    if (vehiclesQuery.isLoading || vehicleTypesQuery.isLoading) {
+      return;
+    }
+
     if (!watchedVehicleId || !selectedVehicleTypeId) {
       return;
     }
@@ -214,7 +291,7 @@ export function BiltyForm({
     if (!vehicleOptions.some((vehicle) => vehicle.id === watchedVehicleId)) {
       form.setValue("vehicleId", "", { shouldDirty: true, shouldValidate: true });
     }
-  }, [form, selectedVehicleTypeId, vehicleOptions, watchedVehicleId]);
+  }, [form, selectedVehicleTypeId, vehicleOptions, vehicleTypesQuery.isLoading, vehiclesQuery.isLoading, watchedVehicleId]);
 
   useEffect(() => {
     const previousTransportType = previousTransportTypeRef.current;
