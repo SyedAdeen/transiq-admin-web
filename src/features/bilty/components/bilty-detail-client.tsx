@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/feedback/error-state";
 import { LoadingState } from "@/components/feedback/loading-state";
@@ -32,26 +32,27 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const termsQuery = useTermsAndConditionsQuery();
   const showError = useToastError();
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<{ url: string; filename: string } | null>(null);
 
-  async function handlePrintPdf(biltyNumber?: string | null) {
+  useEffect(() => {
+    const previewUrl = pdfPreview?.url;
+
+    return () => {
+      if (previewUrl) {
+        window.URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [pdfPreview?.url]);
+
+  async function handlePreviewPdf(biltyNumber?: string | null) {
     setPdfLoading(true);
 
     try {
       const { blob, filename } = await getBiltyPdf(biltyId);
       const pdfUrl = window.URL.createObjectURL(blob);
       const fallbackFilename = `bilty-${biltyNumber || biltyId}.pdf`;
-      const opened = window.open(pdfUrl, "_blank");
 
-      if (!opened) {
-        const anchor = document.createElement("a");
-        anchor.href = pdfUrl;
-        anchor.download = filename || fallbackFilename;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-      }
-
-      window.setTimeout(() => window.URL.revokeObjectURL(pdfUrl), 10000);
+      setPdfPreview({ url: pdfUrl, filename: filename || fallbackFilename });
     } catch (error) {
       showError(error, "Unable to generate PDF");
     } finally {
@@ -80,6 +81,7 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
   const attachedTerms =
     bilty.termsAndConditions ??
     (bilty.termsAndConditionsId ? (termsQuery.data ?? []).find((terms) => terms.id === bilty.termsAndConditionsId) ?? null : null);
+  const isApproved = isBiltyApproved(bilty);
 
   return (
     <div className="space-y-6">
@@ -87,28 +89,30 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
         title={bilty.biltyNumber ? `Bilty ${bilty.biltyNumber}` : "Bilty details"}
         description="Review route details, assignment information, and shipment progress."
         actions={
-          bilty.qrCode ? (
+          (
             <div className="flex flex-col items-center gap-3">
-              <div className="rounded-2xl border border-[var(--color-border)] bg-white p-3">
-                <Image
-                  src={bilty.qrCode}
-                  alt={`QR code for ${bilty.biltyNumber ?? "this bilty"}`}
-                  width={128}
-                  height={128}
-                  className="h-28 w-28 rounded-xl border border-[var(--color-border)] bg-white p-2 object-contain"
-                />
-              </div>
+              {bilty.qrCode ? (
+                <div className="rounded-2xl border border-[var(--color-border)] bg-white p-3">
+                  <Image
+                    src={bilty.qrCode}
+                    alt={`QR code for ${bilty.biltyNumber ?? "this bilty"}`}
+                    width={128}
+                    height={128}
+                    className="h-28 w-28 rounded-xl border border-[var(--color-border)] bg-white p-2 object-contain"
+                  />
+                </div>
+              ) : null}
               <Button
                 type="button"
                 variant="secondary"
                 className="h-9 px-3 py-0"
-                onClick={() => handlePrintPdf(bilty.biltyNumber)}
-                loading={pdfLoading}
+                onClick={() => handlePreviewPdf(bilty.biltyNumber)}
+                disabled={pdfLoading}
               >
-                {pdfLoading ? "Generating PDF..." : "Print PDF"}
+                {pdfLoading ? "Generating preview..." : "Preview PDF"}
               </Button>
             </div>
-          ) : null
+          )
         }
       />
 
@@ -209,12 +213,24 @@ export function BiltyDetailClient({ biltyId }: { biltyId: string }) {
           />
         </div>
       </Card>
+      {pdfPreview ? (
+        <PdfPreviewDialog
+          filename={pdfPreview.filename}
+          isDownloadAllowed={isApproved}
+          url={pdfPreview.url}
+          onClose={() => setPdfPreview(null)}
+        />
+      ) : null}
     </div>
   );
 }
 
 function getWorkflowStatus(bilty: Bilty) {
   return bilty.workflowStatus ?? bilty.approvalStatus ?? bilty.status;
+}
+
+function isBiltyApproved(bilty: Bilty) {
+  return [bilty.workflowStatus, bilty.approvalStatus, bilty.status].some((status) => status?.toUpperCase() === "APPROVED");
 }
 
 function getPreparedByDisplay(bilty: Bilty) {
@@ -494,6 +510,57 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
     <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4">
       <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</dt>
       <dd className="mt-2 text-sm font-medium text-slate-900">{value}</dd>
+    </div>
+  );
+}
+
+function PdfPreviewDialog({
+  filename,
+  isDownloadAllowed,
+  onClose,
+  url,
+}: {
+  filename: string;
+  isDownloadAllowed: boolean;
+  onClose: () => void;
+  url: string;
+}) {
+  const previewUrl = `${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`;
+
+  function handleDownload() {
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-3 py-4 backdrop-blur-sm">
+      <div aria-modal="true" role="dialog" className="flex h-[96vh] w-[98vw] max-w-[1800px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex flex-col gap-3 border-b border-[var(--color-border)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-950">Bilty PDF Preview</h2>
+            <p className="mt-1 text-sm text-slate-500">{filename}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {isDownloadAllowed ? (
+              <Button type="button" className="h-9 px-3 py-0" onClick={handleDownload}>
+                Download PDF
+              </Button>
+            ) : null}
+            <Button type="button" variant="secondary" className="h-9 px-3 py-0" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+        <iframe
+          title="Bilty PDF preview"
+          src={previewUrl}
+          className="min-h-0 flex-1 w-full bg-slate-100"
+        />
+      </div>
     </div>
   );
 }
