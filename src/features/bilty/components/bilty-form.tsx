@@ -55,6 +55,7 @@ type BiltyFormDefaultValues = Partial<BiltyFormValues> & {
 
 type BiltyFormDraft = {
   values?: Partial<BiltyFormValues>;
+  vehicleTypeId?: string;
   manualVehicleTypeId?: string;
 };
 
@@ -248,11 +249,13 @@ export function BiltyForm({
       const draft = readBiltyFormDraft(draftStorageKey);
 
       if (draft?.values) {
+        const draftVehicleTypeId = draft.vehicleTypeId ?? draft.manualVehicleTypeId ?? "";
+
         isHydratingDraftRef.current = true;
         form.reset(getBiltyFormDefaults({ ...defaultValues, ...draft.values }));
         hasStoredDraftRef.current = true;
         window.setTimeout(() => {
-          setSelectedVehicleTypeId(draft.manualVehicleTypeId ?? "");
+          setSelectedVehicleTypeId(draftVehicleTypeId);
           isHydratingDraftRef.current = false;
         }, 0);
         return;
@@ -272,11 +275,15 @@ export function BiltyForm({
     hasStoredDraftRef.current = true;
     writeBiltyFormDraft(draftStorageKey, {
       values: form.getValues(),
-      manualVehicleTypeId,
+      vehicleTypeId: selectedVehicleTypeId,
     });
-  }, [draftStorageKey, form, isDirty, manualVehicleTypeId, watchedFormValues]);
+  }, [draftStorageKey, form, isDirty, manualVehicleTypeId, selectedVehicleTypeId, watchedFormValues]);
 
   useEffect(() => {
+    if (vehiclesQuery.isLoading || vehicleTypesQuery.isLoading) {
+      return;
+    }
+
     if (!watchedVehicleId || !selectedVehicleTypeId) {
       return;
     }
@@ -284,7 +291,7 @@ export function BiltyForm({
     if (!vehicleOptions.some((vehicle) => vehicle.id === watchedVehicleId)) {
       form.setValue("vehicleId", "", { shouldDirty: true, shouldValidate: true });
     }
-  }, [form, selectedVehicleTypeId, vehicleOptions, watchedVehicleId]);
+  }, [form, selectedVehicleTypeId, vehicleOptions, vehicleTypesQuery.isLoading, vehiclesQuery.isLoading, watchedVehicleId]);
 
   useEffect(() => {
     const previousTransportType = previousTransportTypeRef.current;
